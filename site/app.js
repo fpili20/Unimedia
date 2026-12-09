@@ -1,4 +1,4 @@
-// Mediora: tutto il calcolo avviene nel browser.
+// MediaCA: tutto il calcolo avviene nel browser.
 // I dati dell'utente (voti, CFU modificati, esami aggiunti) restano in localStorage
 // e non vengono mai inviati da nessuna parte: il sito non ha backend.
 //
@@ -8,7 +8,8 @@
 // Content-Security-Policy in index.html blocca gli script esterni e inline.
 "use strict";
 
-const CHIAVE = "mediora:v1";
+const CHIAVE = "mediaca:v1";
+const CHIAVE_VECCHIA = "mediora:v1"; // nome precedente dell'app: i dati salvati restano leggibili
 const LIBERO = "__libero";
 const FILE_OK = /^\d{4}-\d{1,12}\.json$/;
 const VOTI = Array.from({ length: 13 }, (_, i) => 18 + i);
@@ -36,7 +37,7 @@ function statoVuoto() {
 
 function carica() {
   try {
-    return pulisciStato(JSON.parse(localStorage.getItem(CHIAVE))) || statoVuoto();
+    return pulisciStato(JSON.parse(localStorage.getItem(CHIAVE) ?? localStorage.getItem(CHIAVE_VECCHIA))) || statoVuoto();
   } catch {
     return statoVuoto();
   }
@@ -501,7 +502,7 @@ function aggiornaBarra() {
 function initDati() {
   $("esporta").addEventListener("click", () => {
     const blob = new Blob([JSON.stringify(stato, null, 2)], { type: "application/json" });
-    const a = el("a", { href: URL.createObjectURL(blob), download: "mediora-backup.json" });
+    const a = el("a", { href: URL.createObjectURL(blob), download: "mediaca-backup.json" });
     document.body.append(a);
     a.click();
     a.remove();
@@ -528,7 +529,7 @@ function initDati() {
   });
   $("cancella").addEventListener("click", async () => {
     if (!(await chiedi("Tutti i voti e gli esami salvati su questo dispositivo verranno cancellati.", "Cancella tutto", true))) return;
-    try { localStorage.removeItem(CHIAVE); } catch { /* niente */ }
+    try { localStorage.removeItem(CHIAVE); localStorage.removeItem(CHIAVE_VECCHIA); } catch { /* niente */ }
     stato = statoVuoto();
     avvia();
   });
@@ -538,7 +539,7 @@ function initDati() {
 
 function initTema() {
   const b = $("tema");
-  const t = window.temaMediora;
+  const t = window.temaMediaCA;
   if (!t) { b.hidden = true; return; }
   const etichetta = () => b.setAttribute("aria-label", t.corrente() === "dark" ? "Passa al tema chiaro" : "Passa al tema scuro");
   etichetta();

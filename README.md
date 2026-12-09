@@ -1,4 +1,4 @@
-# Mediora
+# MediaCA
 
 Calcolatore della media ponderata per gli studenti dell'Università di Cagliari,
 in stile app iOS e pensato prima di tutto per il telefono.

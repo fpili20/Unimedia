@@ -31,7 +31,7 @@ import urllib.request
 from pathlib import Path
 
 BASE = "https://unica.coursecatalogue.cineca.it/api/v1"
-USER_AGENT = "MedioraBot/1.0 (calcolatore media non ufficiale, senza scopo di lucro)"
+USER_AGENT = "MediaCABot/1.0 (calcolatore media non ufficiale, senza scopo di lucro)"
 PAUSA_SECONDI = 3
 ANNO_MINIMO = 2021
 

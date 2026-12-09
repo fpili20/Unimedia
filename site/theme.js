@@ -4,12 +4,13 @@
 // del sistema.
 "use strict";
 (function () {
-  var CHIAVE = "mediora:tema";
+  var CHIAVE = "mediaca:tema";
+  var CHIAVE_VECCHIA = "mediora:tema";
   var sistema = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 
   function scelto() {
     try {
-      var t = localStorage.getItem(CHIAVE);
+      var t = localStorage.getItem(CHIAVE) || localStorage.getItem(CHIAVE_VECCHIA);
       return t === "light" || t === "dark" ? t : null;
     } catch (e) {
       return null;
@@ -33,7 +34,7 @@
     });
   }
 
-  window.temaMediora = {
+  window.temaMediaCA = {
     corrente: corrente,
     alterna: function () {
       var nuovo = corrente() === "dark" ? "light" : "dark";
