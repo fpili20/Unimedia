@@ -310,7 +310,7 @@ function selectVoto(valore, idoneita) {
   if (idoneita) opz.push(idon);
   opz.push(...VOTI.map((v) => el("option", { value: v, text: v })));
   if (!idoneita) opz.push(idon);
-  const s = el("select", { class: "voto" }, ...opz);
+  const s = el("select", { class: "voto", "data-vuoto": "Nessun voto" }, ...opz);
   s.value = valore == null ? "" : String(valore);
   return s;
 }
