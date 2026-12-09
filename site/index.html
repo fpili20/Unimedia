@@ -2,97 +2,148 @@
 <html lang="it">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="Calcola la tua media ponderata partendo dal piano di studi del tuo corso all'Università di Cagliari. I tuoi voti restano solo sul tuo dispositivo.">
-  <title>Unimedia: calcolo media ponderata</title>
-  <meta name="claude:search" content="Calcolatore della media ponderata universitaria: scegli anno di immatricolazione e corso di laurea, compaiono gli esami del piano di studi con i CFU, inserisci i voti e ottieni media ponderata, media aritmetica e base di laurea in centodecimi. Pagina semplice in blu e bianco, con riquadro della media fisso in basso.">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Mediora">
+  <title>Mediora</title>
+  <meta name="claude:search" content="Calcolatore della media ponderata universitaria in stile app iOS: scegli anno di immatricolazione e corso di laurea, compaiono gli esami del piano di studi con i CFU, inserisci i voti e ottieni media ponderata, media aritmetica e base di laurea in centodecimi. Liste raggruppate a schede arrotondate, pensato prima per il telefono.">
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
 </head>
 <body>
-  <header class="top">
-    <div class="wrap">
-      <h1>Unimedia</h1>
-      <p class="sub">Media ponderata per gli studenti dell'Università di Cagliari. Strumento non ufficiale.</p>
-    </div>
-  </header>
+  <div class="app">
+    <header class="titolo">
+      <p class="occhiello">Università di Cagliari · non ufficiale</p>
+      <h1>Mediora</h1>
+    </header>
 
-  <main class="wrap">
-    <p class="privacy">I tuoi voti e gli esami che aggiungi restano <strong>solo in questo browser</strong>. Nessun dato viene inviato a un server.</p>
+    <div class="layout">
+      <main class="colonna">
+        <p class="nota-privacy">
+          <span class="lucchetto" aria-hidden="true"></span>
+          I tuoi voti restano solo su questo dispositivo. Nessun dato viene inviato a un server.
+        </p>
 
-    <section class="card" id="scelta-corso" aria-labelledby="t-corso">
-      <h2 id="t-corso">1. Il tuo corso</h2>
-      <div id="corso-selezionato" hidden></div>
-      <div id="ricerca-corso">
-        <div class="row">
-          <label>Anno di immatricolazione
-            <select id="coorte"></select>
-          </label>
-          <label class="grow">Cerca il corso
-            <input id="cerca" type="search" autocomplete="off" placeholder="es. Informatica, L-31, Giurisprudenza…" maxlength="80">
-          </label>
+        <!-- Corso -->
+        <section aria-labelledby="t-corso">
+          <h2 class="intestazione" id="t-corso">Il tuo corso</h2>
+
+          <div id="corso-selezionato" class="gruppo" hidden></div>
+
+          <div id="ricerca-corso">
+            <div class="segmenti" id="coorte" role="radiogroup" aria-label="Anno di immatricolazione"></div>
+            <p class="didascalia">Anno di immatricolazione</p>
+            <label class="ricerca">
+              <span class="sr-only">Cerca il corso</span>
+              <input id="cerca" type="search" autocomplete="off" enterkeyhint="search" placeholder="Cerca corso, classe o dipartimento" maxlength="80">
+            </label>
+            <ul id="risultati" class="gruppo lista" aria-live="polite"></ul>
+            <div class="gruppo">
+              <button type="button" class="riga azione" id="senza-corso">Il mio corso non c'è: inserisco gli esami a mano</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Esami del piano -->
+        <section id="sezione-esami" hidden aria-labelledby="t-esami">
+          <h2 class="intestazione" id="t-esami">Esami</h2>
+          <div class="gruppo">
+            <label class="riga" id="wrap-percorso" hidden>
+              <span class="etichetta">Percorso</span>
+              <select id="percorso" class="valore"></select>
+            </label>
+            <label class="riga">
+              <span class="etichetta">La lode vale</span>
+              <select id="valore-lode" class="valore">
+                <option value="30">30</option><option value="31">31</option><option value="32">32</option><option value="33">33</option>
+              </select>
+            </label>
+          </div>
+          <p class="didascalia">Tocca il voto per inserirlo. I CFU si possono modificare. «Idoneo» conta nei CFU ma non nella media. Negli elenchi a scelta compila solo gli esami che hai sostenuto.</p>
+          <div id="esami"></div>
+        </section>
+
+        <!-- Esami aggiunti -->
+        <section id="sezione-extra" hidden aria-labelledby="t-extra">
+          <h2 class="intestazione" id="t-extra">Esami aggiunti da te</h2>
+          <ul id="lista-extra" class="gruppo lista" hidden></ul>
+          <form id="form-extra" class="gruppo" novalidate>
+            <label class="riga">
+              <span class="etichetta">Nome</span>
+              <input name="nome" class="valore" required maxlength="120" placeholder="Es. Convalida inglese" autocomplete="off">
+            </label>
+            <label class="riga">
+              <span class="etichetta">CFU</span>
+              <input name="cfu" class="valore" type="number" min="0.5" max="60" step="0.5" required inputmode="decimal" placeholder="6">
+            </label>
+            <label class="riga">
+              <span class="etichetta">Voto</span>
+              <select name="voto" class="valore"></select>
+            </label>
+            <label class="riga">
+              <span class="etichetta">Lode</span>
+              <input name="lode" type="checkbox" class="switch">
+            </label>
+            <button type="submit" class="riga azione">Aggiungi esame</button>
+          </form>
+          <p class="didascalia errore" id="errore-extra" role="alert"></p>
+        </section>
+
+        <!-- Dati -->
+        <section aria-labelledby="t-dati">
+          <h2 class="intestazione" id="t-dati">I tuoi dati</h2>
+          <div class="gruppo">
+            <button type="button" class="riga azione" id="esporta">Esporta backup</button>
+            <label class="riga azione">Importa backup<input type="file" id="importa" accept="application/json,.json" hidden></label>
+            <button type="button" class="riga azione distruttiva" id="cancella">Cancella tutti i miei dati</button>
+          </div>
+          <p class="didascalia">Per passare a un altro dispositivo, esporta un backup e importalo sull'altro.</p>
+          <p class="didascalia errore" id="errore-dati" role="alert"></p>
+        </section>
+
+        <footer class="piede">
+          <p>Mediora non è collegato all'Università di Cagliari né a Cineca. I piani di studio vengono dal catalogo pubblico dei corsi dell'Ateneo (<span id="aggiornato"></span>) e possono contenere errori: verifica sempre il tuo libretto. La base di laurea è calcolata come media × 110 / 30; le regole per il voto finale cambiano da corso a corso.</p>
+        </footer>
+      </main>
+
+      <!-- Riepilogo: scheda laterale su desktop, in alto su mobile -->
+      <aside class="lato" id="risultato" hidden aria-labelledby="t-ris">
+        <div class="widget" aria-live="polite">
+          <h2 id="t-ris" class="widget-titolo">Media ponderata</h2>
+          <p class="grande" id="r-pond">–</p>
+          <div class="mini">
+            <div><span class="v" id="r-base">–</span><span class="l">Base /110</span></div>
+            <div><span class="v" id="r-arit">–</span><span class="l">Aritmetica</span></div>
+            <div><span class="v" id="r-cfu">0</span><span class="l">CFU</span></div>
+          </div>
+          <p class="widget-nota" id="r-esami"></p>
         </div>
-        <ul id="risultati" class="risultati" aria-live="polite"></ul>
-        <button type="button" class="link" id="senza-corso">Il mio corso non c'è: inserisco gli esami a mano</button>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Barra in basso su mobile, come una tab bar -->
+  <div class="barra" id="barra" hidden aria-hidden="true">
+    <div><span class="l">Media</span><span class="v" id="b-pond">–</span></div>
+    <div><span class="l">Base /110</span><span class="v" id="b-base">–</span></div>
+    <div><span class="l">CFU</span><span class="v" id="b-cfu">0</span></div>
+  </div>
+
+  <!-- Foglio di conferma (sostituisce confirm(), stile action sheet) -->
+  <div class="foglio-sfondo" id="foglio" hidden>
+    <div class="foglio" role="alertdialog" aria-modal="true" aria-labelledby="foglio-testo">
+      <div class="foglio-gruppo">
+        <p class="foglio-testo" id="foglio-testo"></p>
+        <button type="button" class="foglio-btn" id="foglio-ok"></button>
       </div>
-    </section>
-
-    <section class="card" id="sezione-esami" hidden aria-labelledby="t-esami">
-      <h2 id="t-esami">2. I tuoi esami</h2>
-      <p class="hint">Inserisci il voto degli esami che hai già sostenuto. Puoi correggere i CFU; scegli «Idoneo» per le attività senza voto (contano nei CFU ma non nella media). Negli elenchi «a scelta» compila solo gli esami che hai sostenuto davvero.</p>
-      <label id="wrap-percorso" hidden>Percorso / curriculum
-        <select id="percorso"></select>
-      </label>
-      <label class="lode-val">La lode vale
-        <select id="valore-lode">
-          <option value="30">30</option><option value="31">31</option><option value="32">32</option><option value="33">33</option>
-        </select>
-      </label>
-      <div id="esami"></div>
-    </section>
-
-    <section class="card" id="sezione-extra" hidden aria-labelledby="t-extra">
-      <h2 id="t-extra">3. Esami aggiunti da te</h2>
-      <p class="hint">Esami che non compaiono nel piano, per esempio convalide o esami a scelta di altri corsi.</p>
-      <form id="form-extra" class="row" novalidate>
-        <label class="grow">Nome esame <input name="nome" required maxlength="120"></label>
-        <label>CFU <input name="cfu" type="number" min="1" max="60" step="0.5" required inputmode="decimal"></label>
-        <label>Voto
-          <select name="voto"></select>
-        </label>
-        <label class="check"><input name="lode" type="checkbox"> Lode</label>
-        <button type="submit">Aggiungi</button>
-      </form>
-      <p class="errore" id="errore-extra" role="alert"></p>
-      <ul id="lista-extra" class="lista-extra"></ul>
-    </section>
-
-    <section class="card risultato" id="risultato" hidden aria-live="polite" aria-labelledby="t-ris">
-      <h2 id="t-ris" class="sr-only">La tua media</h2>
-      <div class="stats">
-        <div><span class="v" id="r-pond">–</span><span class="l">Media ponderata</span></div>
-        <div><span class="v" id="r-base">–</span><span class="l">Base di laurea (/110)</span></div>
-        <div><span class="v" id="r-arit">–</span><span class="l">Media aritmetica</span></div>
-        <div><span class="v" id="r-cfu">–</span><span class="l">CFU acquisiti</span></div>
-      </div>
-    </section>
-
-    <section class="card" aria-labelledby="t-dati">
-      <h2 id="t-dati">I tuoi dati</h2>
-      <p class="hint">Sono salvati solo nel browser di questo dispositivo. Per spostarli su un altro dispositivo, esporta un file di backup e importalo dall'altra parte.</p>
-      <div class="row">
-        <button type="button" id="esporta">Esporta backup</button>
-        <label class="button">Importa backup <input type="file" id="importa" accept="application/json,.json" hidden></label>
-        <button type="button" class="danger" id="cancella">Cancella tutti i miei dati</button>
-      </div>
-      <p class="errore" id="errore-dati" role="alert"></p>
-    </section>
-  </main>
-
-  <footer class="wrap foot">
-    <p>Strumento non ufficiale, non collegato all'Università di Cagliari né a Cineca. I piani di studio vengono dal catalogo pubblico dei corsi dell'Ateneo (<span id="aggiornato"></span>) e possono contenere errori: verifica sempre il tuo libretto. La base di laurea è calcolata come media × 110 / 30; le regole per il voto finale cambiano da corso a corso.</p>
-  </footer>
+      <button type="button" class="foglio-btn annulla" id="foglio-annulla">Annulla</button>
+    </div>
+  </div>
 </body>
 </html>

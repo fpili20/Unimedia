@@ -1,6 +1,7 @@
-# Unimedia
+# Mediora
 
-Calcolatore della media ponderata per gli studenti dell'Università di Cagliari.
+Calcolatore della media ponderata per gli studenti dell'Università di Cagliari,
+in stile app iOS e pensato prima di tutto per il telefono.
 Scegli anno di immatricolazione e corso: compaiono gli esami del piano di studi
 con i CFU già compilati. Inserisci i voti, correggi i CFU se serve, aggiungi
 esami fuori piano. Strumento **non ufficiale**.
@@ -39,6 +40,7 @@ scripts/scrape.py  ──(una volta l'anno, offline)──►  site/data/*.json 
 - **Zero dipendenze** di terze parti, sia nel frontend sia nello scraper
   (solo la libreria standard di Python).
 - I backup importati vengono validati campo per campo prima dell'uso.
+- Niente `alert()`/`confirm()`: le conferme usano un foglio in stile iOS dentro la pagina.
 
 ## Aggiornare i dati
 

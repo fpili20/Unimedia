@@ -1,4 +1,4 @@
-// Unimedia: tutto il calcolo avviene nel browser.
+// Mediora: tutto il calcolo avviene nel browser.
 // I dati dell'utente (voti, CFU modificati, esami aggiunti) restano in localStorage
 // e non vengono mai inviati da nessuna parte: il sito non ha backend.
 //
@@ -8,7 +8,7 @@
 // Content-Security-Policy in index.html blocca gli script esterni e inline.
 "use strict";
 
-const CHIAVE = "unimedia:v1";
+const CHIAVE = "mediora:v1";
 const LIBERO = "__libero";
 const FILE_OK = /^\d{4}-\d{1,12}\.json$/;
 const VOTI = Array.from({ length: 13 }, (_, i) => 18 + i);
@@ -36,8 +36,7 @@ function statoVuoto() {
 
 function carica() {
   try {
-    const s = JSON.parse(localStorage.getItem(CHIAVE));
-    return pulisciStato(s) || statoVuoto();
+    return pulisciStato(JSON.parse(localStorage.getItem(CHIAVE))) || statoVuoto();
   } catch {
     return statoVuoto();
   }
@@ -47,7 +46,7 @@ function salva() {
   try {
     localStorage.setItem(CHIAVE, JSON.stringify(stato));
   } catch {
-    /* spazio pieno o storage disabilitato: l'app funziona comunque per la sessione */
+    /* storage pieno o disabilitato: l'app funziona comunque per la sessione */
   }
 }
 
@@ -101,7 +100,7 @@ function nuovoId() {
 
 let stato = carica();
 let indice = { aggiornato: "", corsi: [] };
-let corsoCorrente = null; // dati del piano scaricati (JSON statico)
+let corsoCorrente = null; // piano del corso scelto (JSON statico)
 
 function piano() {
   if (!stato.corso) return null;
@@ -109,44 +108,93 @@ function piano() {
   return stato.piani[stato.corso];
 }
 
-// ---------- ricerca corso (tutta lato client) ----------
+// ---------- foglio di conferma (al posto di confirm()) ----------
+
+function chiedi(testo, etichetta, distruttiva = false) {
+  return new Promise((risolvi) => {
+    const sfondo = $("foglio");
+    const ok = $("foglio-ok");
+    const annulla = $("foglio-annulla");
+    $("foglio-testo").textContent = testo;
+    ok.textContent = etichetta;
+    ok.classList.toggle("rosso", distruttiva);
+    const prima = document.activeElement;
+    const chiudi = (esito) => {
+      sfondo.hidden = true;
+      ok.onclick = annulla.onclick = sfondo.onclick = document.onkeydown = null;
+      if (prima && prima.focus) prima.focus();
+      risolvi(esito);
+    };
+    ok.onclick = () => chiudi(true);
+    annulla.onclick = () => chiudi(false);
+    sfondo.onclick = (ev) => { if (ev.target === sfondo) chiudi(false); };
+    document.onkeydown = (ev) => { if (ev.key === "Escape") chiudi(false); };
+    sfondo.hidden = false;
+    annulla.focus();
+  });
+}
+
+// ---------- ricerca corso (tutta lato client, nessun database) ----------
 
 const normalizza = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 function preparaIndice() {
-  for (const c of indice.corsi) {
-    c._cerca = normalizza([c.nome, c.classe, c.area, c.tipo, c.sede].join(" "));
-  }
+  for (const c of indice.corsi) c._cerca = normalizza([c.nome, c.classe, c.area, c.tipo, c.sede].join(" "));
 }
 
 function riempiCoorti() {
-  const sel = $("coorte");
-  const anni = [...new Set(indice.corsi.map((c) => c.coorte))].sort((a, b) => b - a);
-  sel.replaceChildren(...anni.map((a) => el("option", { value: a, text: `${a}/${a + 1}` })));
-  if (!anni.includes(stato.coorte)) stato.coorte = anni[0] ?? null;
-  sel.value = stato.coorte;
+  const box = $("coorte");
+  const anni = [...new Set(indice.corsi.map((c) => c.coorte))].sort((a, b) => a - b);
+  if (!anni.includes(stato.coorte)) stato.coorte = anni[anni.length - 1] ?? null;
+  box.replaceChildren(
+    ...anni.map((a) =>
+      el("button", {
+        type: "button", role: "radio", "aria-checked": a === stato.coorte ? "true" : "false",
+        "aria-label": `${a}/${a + 1}`, text: `${String(a).slice(2)}/${String(a + 1).slice(2)}`,
+        onclick: () => { stato.coorte = a; salva(); riempiCoorti(); aggiornaRisultati(); },
+      })
+    )
+  );
+  const attivo = box.querySelector('[aria-checked="true"]');
+  if (attivo) attivo.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function aggiornaRisultati() {
   const parole = normalizza($("cerca").value.trim()).split(/\s+/).filter(Boolean);
-  const trovati = indice.corsi.filter(
-    (c) => c.coorte === stato.coorte && parole.every((p) => c._cerca.includes(p))
-  );
+  const trovati = indice.corsi.filter((c) => c.coorte === stato.coorte && parole.every((p) => c._cerca.includes(p)));
   const lista = $("risultati");
   if (!trovati.length) {
-    lista.replaceChildren(el("li", { class: "vuoto", text: "Nessun corso trovato." }));
+    lista.replaceChildren(el("li", { class: "vuoto", text: indice.corsi.length ? "Nessun corso trovato." : "" }));
     return;
   }
   lista.replaceChildren(
     ...trovati.slice(0, 80).map((c) =>
       el("li", {},
-        el("button", { type: "button", onclick: () => scegliCorso(c.file) },
-          el("span", { text: c.nome }),
-          el("span", { class: "meta", text: [c.tipo, c.classe, c.area, c.sede].filter(Boolean).join(" · ") })
+        el("button", { type: "button", class: "risultato", onclick: () => scegliCorso(c.file) },
+          el("span", {},
+            el("span", { class: "nome", text: titoloCorso(c.nome) }),
+            el("span", { class: "meta", text: [c.tipo, c.classe, c.sede].filter(Boolean).join(" · ") })
+          )
         )
       )
     )
   );
+}
+
+// "ABILITA' LINGUISTICHE - B1" -> "Abilità linguistiche - B1"
+const MAIUSCOLE = new Set(["ii", "iii", "iv", "vi", "vii", "viii", "ix", "xi", "xii", "cfu", "ict", "ue"]);
+function titoloCorso(s) {
+  let t = s.toLocaleLowerCase("it-IT")
+    // accenti scritti con l'apostrofo a fine parola: "attivita'" -> "attività"
+    .replace(/([aeiou])'(?=\s|$|[,.;:)\-])/g, (_, v) => ({ a: "à", e: "è", i: "ì", o: "ò", u: "ù" })[v])
+    // sigle con numeri (B1, C2, 3D) e numeri romani in maiuscolo
+    // e lettere singole come "Lingua B" (ma non "d'Italia")
+    .replace(/[\p{L}\d]+/gu, (w, pos, tutto) =>
+      /\d/.test(w) || MAIUSCOLE.has(w) || (/^[b-df-hj-np-tv-z]$/.test(w) && tutto[pos + 1] !== "'")
+        ? w.toLocaleUpperCase("it-IT")
+        : w
+    );
+  return t.charAt(0).toLocaleUpperCase("it-IT") + t.slice(1);
 }
 
 // ---------- caricamento piano ----------
@@ -155,6 +203,7 @@ async function scegliCorso(file) {
   stato.corso = file;
   salva();
   await mostraCorso();
+  window.scrollTo({ top: 0 });
 }
 
 async function mostraCorso() {
@@ -167,41 +216,42 @@ async function mostraCorso() {
     box.hidden = true;
     $("ricerca-corso").hidden = false;
     $("sezione-esami").hidden = $("sezione-extra").hidden = $("risultato").hidden = true;
+    aggiornaBarra();
     aggiornaRisultati();
     return;
   }
 
   box.replaceChildren(
-    el("div", {},
-      el("strong", { text: info ? info.nome : "Nessun piano: solo esami inseriti a mano" }),
-      info ? el("span", { class: "meta", text: `Immatricolazione ${info.coorte}/${info.coorte + 1} · ${info.tipo} · ${info.classe}` }) : null
-    ),
-    el("button", { type: "button", class: "link", text: "Cambia corso", onclick: () => { stato.corso = null; salva(); mostraCorso(); } })
+    el("div", { class: "scelto" },
+      el("div", { class: "info" },
+        el("strong", { text: info ? titoloCorso(info.nome) : "Solo esami inseriti a mano" }),
+        el("span", { class: "meta", text: info ? `${info.tipo} · ${info.classe} · immatricolazione ${info.coorte}/${info.coorte + 1}` : "Nessun piano di studi caricato" })
+      ),
+      el("button", { type: "button", class: "bottone-testo", text: "Cambia", onclick: () => { stato.corso = null; salva(); mostraCorso(); } })
+    )
   );
   box.hidden = false;
   $("ricerca-corso").hidden = true;
-  $("sezione-extra").hidden = $("risultato").hidden = false;
+  $("sezione-esami").hidden = $("sezione-extra").hidden = $("risultato").hidden = false;
 
   if (info) {
-    $("sezione-esami").hidden = false;
-    $("esami").replaceChildren(el("p", { class: "hint", text: "Caricamento del piano…" }));
+    $("esami").replaceChildren(el("p", { class: "didascalia", text: "Caricamento del piano…" }));
     try {
       const r = await fetch("data/corsi/" + info.file, { credentials: "omit" });
       if (!r.ok) throw new Error(r.status);
       corsoCorrente = await r.json();
     } catch {
-      $("esami").replaceChildren(el("p", { class: "errore", text: "Impossibile caricare il piano di studi. Riprova più tardi." }));
+      $("esami").replaceChildren(el("p", { class: "didascalia errore", text: "Impossibile caricare il piano di studi. Riprova più tardi." }));
       return;
     }
     renderPercorsi();
   } else {
-    // Nessun piano: resta solo l'impostazione della lode.
-    $("sezione-esami").hidden = false;
     $("wrap-percorso").hidden = true;
     $("esami").replaceChildren();
   }
   renderExtra();
   ricalcola();
+  aggiornaBarra();
 }
 
 function renderPercorsi() {
@@ -209,7 +259,7 @@ function renderPercorsi() {
   const percorsi = corsoCorrente.percorsi;
   if (p.percorso >= percorsi.length) p.percorso = 0;
   const sel = $("percorso");
-  sel.replaceChildren(...percorsi.map((x, i) => el("option", { value: i, text: x.nome })));
+  sel.replaceChildren(...percorsi.map((x, i) => el("option", { value: i, text: titoloCorso(x.nome) })));
   sel.value = p.percorso;
   $("wrap-percorso").hidden = percorsi.length < 2;
   renderEsami();
@@ -217,50 +267,61 @@ function renderPercorsi() {
 
 function esamiPercorso() {
   if (!corsoCorrente) return [];
-  const per = corsoCorrente.percorsi[piano().percorso];
-  return per.anni.flatMap((a) => a.gruppi.flatMap((g) => g.esami));
+  return corsoCorrente.percorsi[piano().percorso].anni.flatMap((a) => a.gruppi.flatMap((g) => g.esami));
 }
 
-function selectVoto(valore, idoneita, onchange) {
-  const opz = [el("option", { value: "", text: "—" })];
+function selectVoto(valore, idoneita) {
+  const opz = [el("option", { value: "", text: "Voto" })];
   const idon = el("option", { value: "I", text: "Idoneo" });
   if (idoneita) opz.push(idon);
   opz.push(...VOTI.map((v) => el("option", { value: v, text: v })));
   if (!idoneita) opz.push(idon);
-  const s = el("select", { "aria-label": "Voto", onchange }, ...opz);
+  const s = el("select", { class: "voto" }, ...opz);
   s.value = valore == null ? "" : String(valore);
   return s;
 }
 
-function rigaEsame(e) {
+function rigaEsame(e, aggiornaConteggio) {
   const p = piano();
-  const v = p.voti[e.id];
   const riga = el("div", { class: "esame" });
 
   const cfu = el("input", {
     type: "number", min: 0, max: 60, step: 0.5, inputmode: "decimal",
     value: p.cfu[e.id] ?? e.cfu, "aria-label": `CFU di ${e.nome}`,
-    title: `CFU previsti dal piano: ${e.cfu}`,
   });
-  const lode = el("input", { type: "checkbox", "aria-label": `Lode in ${e.nome}` });
-  const voto = selectVoto(v && v.v, e.idoneita, () => {
+  const boxCfu = el("label", { class: "cfu", title: `CFU previsti dal piano: ${e.cfu}` }, cfu, "CFU");
+  const voto = selectVoto(p.voti[e.id] && p.voti[e.id].v, e.idoneita);
+  voto.setAttribute("aria-label", `Voto di ${e.nome}`);
+  const lode = el("input", { type: "checkbox", class: "switch", "aria-label": `Lode in ${e.nome}` });
+  lode.checked = !!(p.voti[e.id] && p.voti[e.id].l);
+  const rigaLode = el("label", { class: "riga-lode" }, "Lode", lode);
+
+  const aspetto = () => {
+    const cur = p.voti[e.id];
+    rigaLode.hidden = !cur || cur.v !== 30;
+    riga.classList.toggle("fatto", !!cur);
+    riga.classList.toggle("idon", !!cur && cur.v === "I");
+    voto.classList.toggle("pieno", !!cur);
+    boxCfu.classList.toggle("mod", p.cfu[e.id] !== undefined);
+  };
+  const cambiato = () => {
+    aspetto();
+    salva();
+    ricalcola();
+    if (aggiornaConteggio) aggiornaConteggio();
+  };
+
+  voto.addEventListener("change", () => {
     const val = voto.value;
     if (!val) delete p.voti[e.id];
     else p.voti[e.id] = { v: val === "I" ? "I" : Number(val), l: val === "30" && lode.checked };
-    aggiorna();
+    if (val !== "30") lode.checked = false;
+    cambiato();
   });
-
-  const aggiorna = () => {
-    const cur = p.voti[e.id];
-    lode.disabled = !cur || cur.v !== 30;
-    if (lode.disabled) lode.checked = false;
-    riga.classList.toggle("fatto", !!cur);
-    riga.classList.toggle("idon", !!cur && cur.v === "I");
-    cfu.classList.toggle("cfu-mod", p.cfu[e.id] !== undefined);
-    salva();
-    ricalcola();
-  };
-
+  lode.addEventListener("change", () => {
+    if (p.voti[e.id]) p.voti[e.id].l = lode.checked;
+    cambiato();
+  });
   cfu.addEventListener("change", () => {
     const n = Number(cfu.value);
     if (cfu.value === "" || n === e.cfu) {
@@ -271,25 +332,16 @@ function rigaEsame(e) {
     } else {
       cfu.value = p.cfu[e.id] ?? e.cfu;
     }
-    aggiorna();
-  });
-  lode.checked = !!(v && v.l);
-  lode.addEventListener("change", () => {
-    if (p.voti[e.id]) p.voti[e.id].l = lode.checked;
-    aggiorna();
+    cambiato();
   });
 
   riga.append(
-    el("div", { class: "nome" }, e.nome, e.moduli ? el("span", { class: "moduli", text: "Moduli: " + e.moduli.join(", ") }) : null),
-    cfu,
+    el("div", { class: "nome" }, titoloCorso(e.nome), e.moduli ? el("span", { class: "moduli", text: "Moduli: " + e.moduli.map(titoloCorso).join(", ") }) : null),
+    boxCfu,
     voto,
-    el("div", { class: "opz" }, el("label", {}, lode, "Lode"))
+    rigaLode
   );
-  // stato iniziale senza salvare
-  lode.disabled = !v || v.v !== 30;
-  riga.classList.toggle("fatto", !!v);
-  riga.classList.toggle("idon", !!v && v.v === "I");
-  cfu.classList.toggle("cfu-mod", p.cfu[e.id] !== undefined);
+  aspetto();
   return riga;
 }
 
@@ -297,17 +349,28 @@ function renderEsami() {
   const p = piano();
   const per = corsoCorrente.percorsi[p.percorso];
   const blocchi = per.anni.map((a) => {
-    const titolo = a.anno == null ? "Altre attività" : `${a.anno}° anno`;
-    const gruppi = a.gruppi.map((g) => {
-      const righe = g.esami.map(rigaEsame);
+    const titolo = a.anno == null ? "Altre attività offerte" : `${a.anno}° anno`;
+    const contenuto = [];
+    for (const g of a.gruppi) {
       if (!g.scelta) {
-        return el("div", {}, a.gruppi.length > 1 ? el("div", { class: "gruppo-titolo", text: g.nome }) : null, ...righe);
+        if (a.gruppi.length > 1) contenuto.push(el("div", { class: "sotto-titolo", text: g.nome }));
+        contenuto.push(...g.esami.map((e) => rigaEsame(e)));
+        continue;
       }
-      const compilati = g.esami.filter((e) => p.voti[e.id]).length;
-      return el("details", { class: "gruppo", open: compilati > 0 },
-        el("summary", { text: `${g.nome} (a scelta, ${g.esami.length} esami)` }), ...righe);
-    });
-    return el("div", { class: "anno" }, el("h3", { text: titolo }), ...gruppi);
+      const conta = el("span", { class: "conta" });
+      const aggiornaConta = () => {
+        const n = g.esami.filter((e) => p.voti[e.id]).length;
+        conta.textContent = n ? `${n} di ${g.esami.length}` : `${g.esami.length}`;
+      };
+      aggiornaConta();
+      contenuto.push(
+        el("details", { class: "scelta", open: g.esami.some((e) => p.voti[e.id]) },
+          el("summary", {}, el("span", { class: "gt", text: titoloCorso(g.nome) }), conta),
+          ...g.esami.map((e) => rigaEsame(e, aggiornaConta))
+        )
+      );
+    }
+    return el("div", { class: "anno" }, el("p", { class: "anno-titolo", text: titolo }), el("div", { class: "gruppo" }, ...contenuto));
   });
   $("esami").replaceChildren(...blocchi);
 }
@@ -316,12 +379,15 @@ function renderEsami() {
 
 function renderExtra() {
   const p = piano();
-  $("lista-extra").replaceChildren(
+  const lista = $("lista-extra");
+  lista.hidden = !p.extra.length;
+  lista.replaceChildren(
     ...p.extra.map((e) =>
-      el("li", {},
-        el("span", { text: `${e.nome}: ${e.v === "I" ? "Idoneo" : e.v + (e.l ? " e lode" : "")} · ${e.cfu} CFU` }),
+      el("li", { class: "extra" },
+        el("div", { class: "info" }, el("span", { text: e.nome }), el("span", { class: "meta", text: `${e.cfu} CFU` })),
+        el("span", { class: "voto-fisso", text: e.v === "I" ? "Idoneo" : e.v + (e.l ? " e lode" : "") }),
         el("button", {
-          type: "button", class: "danger small", text: "Rimuovi", "aria-label": `Rimuovi ${e.nome}`,
+          type: "button", class: "rimuovi", text: "Rimuovi", "aria-label": `Rimuovi ${e.nome}`,
           onclick: () => { p.extra = p.extra.filter((x) => x.id !== e.id); salva(); renderExtra(); ricalcola(); },
         })
       )
@@ -332,10 +398,14 @@ function renderExtra() {
 function initFormExtra() {
   const f = $("form-extra");
   f.elements.voto.replaceChildren(
-    el("option", { value: "", text: "—" }),
+    el("option", { value: "", text: "Scegli" }),
     ...VOTI.map((v) => el("option", { value: v, text: v })),
     el("option", { value: "I", text: "Idoneo" })
   );
+  const lode = f.elements.lode;
+  const syncLode = () => { lode.disabled = f.elements.voto.value !== "30"; if (lode.disabled) lode.checked = false; };
+  f.elements.voto.addEventListener("change", syncLode);
+  syncLode();
   f.addEventListener("submit", (ev) => {
     ev.preventDefault();
     const nome = f.elements.nome.value.trim().slice(0, 120);
@@ -348,12 +418,12 @@ function initFormExtra() {
     const p = piano();
     if (p.extra.length >= 200) return (err.textContent = "Hai raggiunto il numero massimo di esami aggiunti.");
     err.textContent = "";
-    p.extra.push({ id: nuovoId(), nome, cfu, v: vs === "I" ? "I" : Number(vs), l: vs === "30" && f.elements.lode.checked });
+    p.extra.push({ id: nuovoId(), nome, cfu, v: vs === "I" ? "I" : Number(vs), l: vs === "30" && lode.checked });
     f.reset();
+    syncLode();
     salva();
     renderExtra();
     ricalcola();
-    f.elements.nome.focus();
   });
 }
 
@@ -364,25 +434,33 @@ function ricalcola() {
   if (!p) return;
   const voti = [];
   let cfuTot = 0;
-  for (const e of esamiPercorso()) {
-    const v = p.voti[e.id];
-    if (!v) continue;
-    const cfu = p.cfu[e.id] ?? e.cfu;
+  let n = 0;
+  const conta = (v, cfu) => {
+    n++;
     cfuTot += cfu;
     if (v.v !== "I") voti.push({ voto: v.l ? stato.lode : v.v, cfu });
-  }
-  for (const e of p.extra) {
-    cfuTot += e.cfu;
-    if (e.v !== "I") voti.push({ voto: e.l ? stato.lode : e.v, cfu: e.cfu });
-  }
+  };
+  for (const e of esamiPercorso()) if (p.voti[e.id]) conta(p.voti[e.id], p.cfu[e.id] ?? e.cfu);
+  for (const e of p.extra) conta(e, e.cfu);
+
   const somCfu = voti.reduce((s, x) => s + x.cfu, 0);
   const pond = somCfu > 0 ? voti.reduce((s, x) => s + x.voto * x.cfu, 0) / somCfu : null;
   const arit = voti.length ? voti.reduce((s, x) => s + x.voto, 0) / voti.length : null;
   const fmt = (x) => (x == null ? "–" : x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-  $("r-pond").textContent = fmt(pond);
-  $("r-base").textContent = fmt(pond == null ? null : (pond * 110) / 30);
+  const base = pond == null ? null : (pond * 110) / 30;
+  $("r-pond").textContent = $("b-pond").textContent = fmt(pond);
+  $("r-base").textContent = $("b-base").textContent = fmt(base);
   $("r-arit").textContent = fmt(arit);
-  $("r-cfu").textContent = cfuTot.toLocaleString("it-IT");
+  $("r-cfu").textContent = $("b-cfu").textContent = cfuTot.toLocaleString("it-IT");
+  $("r-esami").textContent = n ? `${n} ${n === 1 ? "esame registrato" : "esami registrati"}` : "Inserisci il primo voto per vedere la media.";
+}
+
+// La barra in basso compare su mobile solo quando il widget della media è fuori schermo.
+let widgetVisibile = true;
+function aggiornaBarra() {
+  const attiva = !$("risultato").hidden;
+  $("barra").hidden = !attiva;
+  $("barra").classList.toggle("via", widgetVisibile);
 }
 
 // ---------- backup ----------
@@ -390,7 +468,7 @@ function ricalcola() {
 function initDati() {
   $("esporta").addEventListener("click", () => {
     const blob = new Blob([JSON.stringify(stato, null, 2)], { type: "application/json" });
-    const a = el("a", { href: URL.createObjectURL(blob), download: "unimedia-backup.json" });
+    const a = el("a", { href: URL.createObjectURL(blob), download: "mediora-backup.json" });
     document.body.append(a);
     a.click();
     a.remove();
@@ -402,21 +480,22 @@ function initDati() {
     const err = $("errore-dati");
     if (!file) return;
     if (file.size > 1_000_000) return (err.textContent = "Il file è troppo grande.");
+    let nuovo = null;
     try {
-      const nuovo = pulisciStato(JSON.parse(await file.text()));
-      if (!nuovo) throw new Error();
-      if (!confirm("Il backup sostituirà i dati salvati in questo browser. Continuare?")) return;
-      stato = nuovo;
-      err.textContent = "";
-      salva();
-      avvia();
+      nuovo = pulisciStato(JSON.parse(await file.text()));
     } catch {
-      err.textContent = "File di backup non valido.";
+      nuovo = null;
     }
+    if (!nuovo) return (err.textContent = "File di backup non valido.");
+    if (!(await chiedi("Il backup sostituirà i dati salvati su questo dispositivo.", "Importa backup"))) return;
+    stato = nuovo;
+    err.textContent = "";
+    salva();
+    avvia();
   });
-  $("cancella").addEventListener("click", () => {
-    if (!confirm("Cancellare tutti i voti e gli esami salvati in questo browser?")) return;
-    localStorage.removeItem(CHIAVE);
+  $("cancella").addEventListener("click", async () => {
+    if (!(await chiedi("Tutti i voti e gli esami salvati su questo dispositivo verranno cancellati.", "Cancella tutto", true))) return;
+    try { localStorage.removeItem(CHIAVE); } catch { /* niente */ }
     stato = statoVuoto();
     avvia();
   });
@@ -433,11 +512,18 @@ function avvia() {
 async function init() {
   initFormExtra();
   initDati();
-  $("coorte").addEventListener("change", (ev) => { stato.coorte = Number(ev.target.value); salva(); aggiornaRisultati(); });
   $("cerca").addEventListener("input", aggiornaRisultati);
   $("senza-corso").addEventListener("click", () => scegliCorso(LIBERO));
   $("percorso").addEventListener("change", (ev) => { piano().percorso = Number(ev.target.value); salva(); renderEsami(); ricalcola(); });
   $("valore-lode").addEventListener("change", (ev) => { stato.lode = Number(ev.target.value); salva(); ricalcola(); });
+
+  if ("IntersectionObserver" in window) {
+    const osservatore = new IntersectionObserver((voci) => {
+      widgetVisibile = voci[0].isIntersecting;
+      aggiornaBarra();
+    });
+    osservatore.observe(document.querySelector(".widget"));
+  }
 
   try {
     const r = await fetch("data/index.json", { credentials: "omit" });
@@ -445,10 +531,10 @@ async function init() {
     const dati = await r.json();
     indice = { aggiornato: String(dati.aggiornato || ""), corsi: (dati.corsi || []).filter((c) => FILE_OK.test(c.file)) };
   } catch {
-    $("risultati").replaceChildren(el("li", { class: "errore", text: "Impossibile caricare l'elenco dei corsi." }));
+    $("risultati").replaceChildren(el("li", { class: "vuoto errore", text: "Impossibile caricare l'elenco dei corsi." }));
   }
   preparaIndice();
-  $("aggiornato").textContent = indice.aggiornato ? "aggiornati al " + new Date(indice.aggiornato).toLocaleDateString("it-IT") : "";
+  $("aggiornato").textContent = indice.aggiornato ? "aggiornati al " + new Date(indice.aggiornato + "T12:00:00").toLocaleDateString("it-IT") : "";
   avvia();
 }
 
