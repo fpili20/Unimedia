@@ -31,7 +31,7 @@ function el(tag, attrs = {}, ...figli) {
 // ---------- stato salvato in locale ----------
 
 function statoVuoto() {
-  return { versione: 1, coorte: null, corso: null, lode: 30, piani: {} };
+  return { versione: 1, coorte: null, area: null, corso: null, lode: 30, piani: {} };
 }
 
 function carica() {
@@ -87,6 +87,7 @@ function pulisciStato(s) {
   const out = statoVuoto();
   out.coorte = Number.isInteger(s.coorte) ? s.coorte : null;
   out.corso = s.corso === LIBERO || (typeof s.corso === "string" && FILE_OK.test(s.corso)) ? s.corso : null;
+  out.area = stringa(s.area, 120);
   out.lode = [30, 31, 32, 33].includes(s.lode) ? s.lode : 30;
   for (const [k, p] of Object.entries(s.piani || {}).slice(0, 50)) {
     if (k === LIBERO || FILE_OK.test(k)) out.piani[k] = pulisciPiano(p);
@@ -142,38 +143,69 @@ function preparaIndice() {
   for (const c of indice.corsi) c._cerca = normalizza([c.nome, c.classe, c.area, c.tipo, c.sede].join(" "));
 }
 
-function riempiCoorti() {
-  const box = $("coorte");
-  const anni = [...new Set(indice.corsi.map((c) => c.coorte))].sort((a, b) => a - b);
-  if (!anni.includes(stato.coorte)) stato.coorte = anni[anni.length - 1] ?? null;
-  box.replaceChildren(
-    ...anni.map((a) =>
-      el("button", {
-        type: "button", role: "radio", "aria-checked": a === stato.coorte ? "true" : "false",
-        "aria-label": `${a}/${a + 1}`, text: `${String(a).slice(2)}/${String(a + 1).slice(2)}`,
-        onclick: () => { stato.coorte = a; salva(); riempiCoorti(); aggiornaRisultati(); },
-      })
-    )
-  );
-  const attivo = box.querySelector('[aria-checked="true"]');
-  if (attivo) attivo.scrollIntoView({ block: "nearest", inline: "nearest" });
+const ORDINE_TIPI = ["Triennale", "Ciclo unico 5 anni", "Ciclo unico 6 anni", "Magistrale"];
+
+// Selezione in sequenza: anno di immatricolazione -> facoltà -> corso.
+function riempiSelezione() {
+  const anni = [...new Set(indice.corsi.map((c) => c.coorte))].sort((a, b) => b - a);
+  if (!anni.includes(stato.coorte)) stato.coorte = null;
+  const delAnno = indice.corsi.filter((c) => c.coorte === stato.coorte);
+  const aree = [...new Set(delAnno.map((c) => c.area))].sort((a, b) => a.localeCompare(b, "it"));
+  if (!aree.includes(stato.area)) stato.area = null;
+  const delArea = delAnno.filter((c) => c.area === stato.area);
+
+  const scegli = (testo = "Scegli") => el("option", { value: "", text: testo });
+  const selAnno = $("coorte");
+  selAnno.replaceChildren(scegli(), ...anni.map((a) => el("option", { value: a, text: `${a}/${a + 1}` })));
+  selAnno.value = stato.coorte ?? "";
+
+  const selFac = $("facolta");
+  selFac.replaceChildren(scegli(stato.coorte ? "Scegli" : "—"), ...aree.map((a) => el("option", { value: a, text: titoloCorso(a) })));
+  selFac.value = stato.area ?? "";
+  selFac.disabled = !stato.coorte;
+
+  const selCorso = $("corso");
+  const contaNomi = {};
+  for (const c of delArea) contaNomi[c.tipo + c.nome] = (contaNomi[c.tipo + c.nome] || 0) + 1;
+  const gruppi = ORDINE_TIPI.map((tipo) => {
+    const corsi = delArea.filter((c) => c.tipo === tipo);
+    if (!corsi.length) return null;
+    return el("optgroup", { label: tipo },
+      ...corsi.map((c) => el("option", {
+        value: c.file,
+        text: titoloCorso(c.nome) + (contaNomi[c.tipo + c.nome] > 1 ? ` (${c.classe})` : ""),
+      }))
+    );
+  });
+  selCorso.replaceChildren(scegli(stato.area ? "Scegli" : "—"), ...gruppi.filter(Boolean));
+  selCorso.value = "";
+  selCorso.disabled = !stato.area;
+
+  for (const sel of [selAnno, selFac, selCorso]) sel.classList.toggle("scelto-ok", !!sel.value);
 }
 
+// Ricerca libera: mostra al massimo pochi risultati e solo mentre si scrive.
 function aggiornaRisultati() {
   const parole = normalizza($("cerca").value.trim()).split(/\s+/).filter(Boolean);
-  const trovati = indice.corsi.filter((c) => c.coorte === stato.coorte && parole.every((p) => c._cerca.includes(p)));
   const lista = $("risultati");
+  if (!parole.length) {
+    lista.replaceChildren();
+    return;
+  }
+  const trovati = indice.corsi.filter(
+    (c) => (!stato.coorte || c.coorte === stato.coorte) && parole.every((p) => c._cerca.includes(p))
+  );
   if (!trovati.length) {
-    lista.replaceChildren(el("li", { class: "vuoto", text: indice.corsi.length ? "Nessun corso trovato." : "" }));
+    lista.replaceChildren(el("li", { class: "vuoto", text: "Nessun corso trovato." }));
     return;
   }
   lista.replaceChildren(
-    ...trovati.slice(0, 80).map((c) =>
+    ...trovati.slice(0, 8).map((c) =>
       el("li", {},
-        el("button", { type: "button", class: "risultato", onclick: () => scegliCorso(c.file) },
+        el("button", { type: "button", class: "risultato", onclick: () => { $("cerca").value = ""; scegliCorso(c.file); } },
           el("span", {},
             el("span", { class: "nome", text: titoloCorso(c.nome) }),
-            el("span", { class: "meta", text: [c.tipo, c.classe, c.sede].filter(Boolean).join(" · ") })
+            el("span", { class: "meta", text: [c.tipo, c.classe, stato.coorte ? null : `immatricolazione ${c.coorte}/${c.coorte + 1}`].filter(Boolean).join(" · ") })
           )
         )
       )
@@ -217,6 +249,7 @@ async function mostraCorso() {
     $("ricerca-corso").hidden = false;
     $("sezione-esami").hidden = $("sezione-extra").hidden = $("risultato").hidden = true;
     aggiornaBarra();
+    riempiSelezione();
     aggiornaRisultati();
     return;
   }
@@ -501,10 +534,21 @@ function initDati() {
   });
 }
 
+// ---------- tema chiaro / scuro ----------
+
+function initTema() {
+  const b = $("tema");
+  const t = window.temaMediora;
+  if (!t) { b.hidden = true; return; }
+  const etichetta = () => b.setAttribute("aria-label", t.corrente() === "dark" ? "Passa al tema chiaro" : "Passa al tema scuro");
+  etichetta();
+  b.addEventListener("click", () => { t.alterna(); etichetta(); });
+}
+
 // ---------- avvio ----------
 
 function avvia() {
-  riempiCoorti();
+  riempiSelezione();
   $("valore-lode").value = stato.lode;
   mostraCorso();
 }
@@ -513,6 +557,16 @@ async function init() {
   initFormExtra();
   initDati();
   $("cerca").addEventListener("input", aggiornaRisultati);
+  $("coorte").addEventListener("change", (ev) => {
+    stato.coorte = ev.target.value ? Number(ev.target.value) : null;
+    stato.area = null;
+    salva();
+    riempiSelezione();
+    aggiornaRisultati();
+  });
+  $("facolta").addEventListener("change", (ev) => { stato.area = ev.target.value || null; salva(); riempiSelezione(); });
+  $("corso").addEventListener("change", (ev) => { if (ev.target.value) scegliCorso(ev.target.value); });
+  initTema();
   $("senza-corso").addEventListener("click", () => scegliCorso(LIBERO));
   $("percorso").addEventListener("change", (ev) => { piano().percorso = Number(ev.target.value); salva(); renderEsami(); ricalcola(); });
   $("valore-lode").addEventListener("change", (ev) => { stato.lode = Number(ev.target.value); salva(); ricalcola(); });

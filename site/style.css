@@ -7,7 +7,7 @@
   LAYOUT  Una colonna su mobile con barra in basso; due colonne su desktop con widget fisso.
 */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --sfondo: #f2f2f7;
   --cella: #ffffff;
   --testo: #000000;
@@ -22,23 +22,27 @@
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='13' viewBox='0 0 8 13'%3E%3Cpath d='M1.5 1.5l5 5-5 5' fill='none' stroke='%23c4c4c7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --su-giu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='14' viewBox='0 0 9 14'%3E%3Cpath d='M1.5 5L4.5 2l3 3M1.5 9l3 3 3-3' fill='none' stroke='%238e8e93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --lente: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='6.8' cy='6.8' r='5.3' fill='none' stroke='%238e8e93' stroke-width='1.8'/%3E%3Cpath d='M10.8 10.8l3.7 3.7' stroke='%238e8e93' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  /* luna (si vede nel tema chiaro: passa allo scuro) */
+  --icona-tema: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 18 18'%3E%3Cpath d='M15.6 11.2A7 7 0 016.8 2.4a7 7 0 108.8 8.8z' fill='%23007aff'/%3E%3C/svg%3E");
   --lucchetto: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='16' viewBox='0 0 14 16'%3E%3Crect x='1' y='7' width='12' height='8.5' rx='2' fill='%2334c759'/%3E%3Cpath d='M3.8 7V5a3.2 3.2 0 016.4 0v2' fill='none' stroke='%2334c759' stroke-width='1.8'/%3E%3C/svg%3E");
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --sfondo: #000000;
-    --cella: #1c1c1e;
-    --testo: #ffffff;
-    --secondario: rgba(235, 235, 245, 0.6);
-    --separatore: rgba(84, 84, 88, 0.6);
-    --riempimento: rgba(118, 118, 128, 0.24);
-    --blu: #0a84ff;
-    --rosso: #ff453a;
-    --verde: #30d158;
-    --barra: rgba(22, 22, 24, 0.82);
-    --ombra: none;
-    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='13' viewBox='0 0 8 13'%3E%3Cpath d='M1.5 1.5l5 5-5 5' fill='none' stroke='%235a5a5e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --sfondo: #000000;
+  --cella: #1c1c1e;
+  --testo: #ffffff;
+  --secondario: rgba(235, 235, 245, 0.6);
+  --separatore: rgba(84, 84, 88, 0.6);
+  --riempimento: rgba(118, 118, 128, 0.24);
+  --blu: #0a84ff;
+  --rosso: #ff453a;
+  --verde: #30d158;
+  --barra: rgba(22, 22, 24, 0.82);
+  --ombra: none;
+  /* sole (si vede nel tema scuro: passa al chiaro) */
+  --icona-tema: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='4' fill='%23ffd60a'/%3E%3Cg stroke='%23ffd60a' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M10 1.5v2M10 16.5v2M1.5 10h2M16.5 10h2M4 4l1.4 1.4M14.6 14.6L16 16M4 16l1.4-1.4M14.6 5.4L16 4'/%3E%3C/g%3E%3C/svg%3E");
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='13' viewBox='0 0 8 13'%3E%3Cpath d='M1.5 1.5l5 5-5 5' fill='none' stroke='%235a5a5e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
@@ -66,7 +70,13 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 }
 
 /* ---------- titolo grande ---------- */
-.titolo { padding: 18px 4px 6px; }
+.titolo { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 18px 4px 6px; }
+.tema {
+  flex: none; width: 36px; height: 36px; border-radius: 50%; margin-bottom: 4px;
+  background: var(--riempimento) var(--icona-tema) no-repeat center;
+  transition: transform .3s ease;
+}
+.tema:active { transform: scale(.9); }
 .occhiello { margin: 0; font-size: 13px; font-weight: 600; color: var(--secondario); }
 .titolo h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: 0.01em; }
 
@@ -127,32 +137,18 @@ details.scelta > .esame::before {
 input.valore { color: var(--testo); }
 input.valore::placeholder { color: var(--secondario); opacity: .7; }
 select.valore {
+  max-width: 62%; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
   appearance: none; -webkit-appearance: none; text-align: right; text-align-last: right;
   padding-right: 18px; background: var(--su-giu) no-repeat right center; cursor: pointer;
 }
+select.valore:disabled { opacity: .45; cursor: default; }
+select.valore.scelto-ok { color: var(--blu); }
 .azione { color: var(--blu); justify-content: flex-start; cursor: pointer; }
 .azione:active, .risultato:active, details.scelta > summary:active { background: var(--riempimento); }
 .distruttiva { color: var(--rosso); }
 
-/* ---------- segmented control ---------- */
-.segmenti {
-  display: flex; gap: 2px; padding: 2px; margin-top: 10px;
-  background: var(--riempimento); border-radius: 9px;
-  overflow-x: auto; scrollbar-width: none;
-}
-.segmenti::-webkit-scrollbar { display: none; }
-.segmenti button {
-  flex: 1 0 auto; min-height: 32px; padding: 4px 10px; border-radius: 7px;
-  font-size: 13px; font-weight: 500; white-space: nowrap;
-}
-.segmenti button[aria-checked="true"] {
-  background: var(--cella); font-weight: 600;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04);
-}
-@media (prefers-color-scheme: dark) { .segmenti button[aria-checked="true"] { background: #636366; } }
-
 /* ---------- ricerca ---------- */
-.ricerca { display: block; margin-top: 18px; }
+.ricerca { display: block; margin-top: 22px; }
 .ricerca input {
   width: 100%; height: 40px; border: 0; border-radius: 10px;
   background: var(--riempimento) var(--lente) no-repeat 10px center;
@@ -237,7 +233,7 @@ details.scelta > summary .gt { font-size: 15px; font-weight: 500; }
   position: relative; width: 51px; height: 31px; margin: 0; border-radius: 31px;
   background: var(--riempimento); cursor: pointer; transition: background .2s;
 }
-@media (prefers-color-scheme: dark) { .switch { background: rgba(120, 120, 128, 0.32); } }
+[data-theme="dark"] .switch { background: rgba(120, 120, 128, 0.32); }
 .switch::before {
   content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
   background: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .15), 0 3px 1px rgba(0, 0, 0, .06);

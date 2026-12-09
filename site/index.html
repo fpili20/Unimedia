@@ -6,21 +6,24 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="Calcola la tua media ponderata partendo dal piano di studi del tuo corso all'Università di Cagliari. I tuoi voti restano solo sul tuo dispositivo.">
-  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f2f2f7">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Mediora">
   <title>Mediora</title>
   <meta name="claude:search" content="Calcolatore della media ponderata universitaria in stile app iOS: scegli anno di immatricolazione e corso di laurea, compaiono gli esami del piano di studi con i CFU, inserisci i voti e ottieni media ponderata, media aritmetica e base di laurea in centodecimi. Liste raggruppate a schede arrotondate, pensato prima per il telefono.">
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
 </head>
 <body>
   <div class="app">
     <header class="titolo">
-      <p class="occhiello">Università di Cagliari · non ufficiale</p>
-      <h1>Mediora</h1>
+      <div>
+        <p class="occhiello">Università di Cagliari · non ufficiale</p>
+        <h1>Mediora</h1>
+      </div>
+      <button type="button" class="tema" id="tema" aria-label="Passa al tema scuro"></button>
     </header>
 
     <div class="layout">
@@ -37,11 +40,24 @@
           <div id="corso-selezionato" class="gruppo" hidden></div>
 
           <div id="ricerca-corso">
-            <div class="segmenti" id="coorte" role="radiogroup" aria-label="Anno di immatricolazione"></div>
-            <p class="didascalia">Anno di immatricolazione</p>
+            <div class="gruppo">
+              <label class="riga">
+                <span class="etichetta">Anno di immatricolazione</span>
+                <select id="coorte" class="valore"></select>
+              </label>
+              <label class="riga">
+                <span class="etichetta">Facoltà</span>
+                <select id="facolta" class="valore" disabled></select>
+              </label>
+              <label class="riga">
+                <span class="etichetta">Corso</span>
+                <select id="corso" class="valore" disabled></select>
+              </label>
+            </div>
+            <p class="didascalia">L'anno di immatricolazione è quello in cui ti sei iscritto al primo anno: il piano di studi dipende da questo.</p>
             <label class="ricerca">
-              <span class="sr-only">Cerca il corso</span>
-              <input id="cerca" type="search" autocomplete="off" enterkeyhint="search" placeholder="Cerca corso, classe o dipartimento" maxlength="80">
+              <span class="sr-only">Oppure cerca il corso per nome</span>
+              <input id="cerca" type="search" autocomplete="off" enterkeyhint="search" placeholder="Oppure cerca il corso per nome" maxlength="80">
             </label>
             <ul id="risultati" class="gruppo lista" aria-live="polite"></ul>
             <div class="gruppo">
