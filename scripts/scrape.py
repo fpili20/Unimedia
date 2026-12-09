@@ -92,8 +92,17 @@ def converti_esame(att: dict) -> dict | None:
     }
     if senza_voto(att):
         esame["idoneita"] = True
-    moduli = [testo(f.get("adDes_it")) for f in figlie if f.get("adDes_it")]
-    if moduli:
+    # Moduli: a volte Cineca li ripete (anche con 0 CFU). Uno per codice, con i CFU maggiori.
+    per_id: dict[str, dict] = {}
+    for i, f in enumerate(figlie):
+        if not f.get("adDes_it"):
+            continue
+        mid = str(f.get("adCod") or f.get("adId") or i)
+        cfu_mod = f.get("crediti") or 0
+        if mid not in per_id or cfu_mod > per_id[mid]["cfu"]:
+            per_id[mid] = {"id": mid, "nome": testo(f.get("adDes_it")), "cfu": cfu_mod}
+    moduli = [m for m in per_id.values() if m["cfu"] > 0]
+    if len(moduli) > 1:
         esame["moduli"] = moduli
     return esame if esame["nome"] else None
 

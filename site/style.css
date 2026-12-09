@@ -350,3 +350,24 @@ select option, select optgroup { background-color: var(--cella); color: var(--te
 .menu-testo { flex: 1 1 auto; overflow-wrap: anywhere; line-height: 1.25; }
 @media (prefers-reduced-motion: reduce) { .menu-ios { animation: none; } }
 select[aria-expanded="true"] { outline: none; }
+
+/* ---------- esami con più moduli ---------- */
+.testata {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px 8px 16px; min-height: 52px;
+}
+.testata .nome { flex: 1 1 auto; font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+.testata.fatto .nome { font-weight: 600; }
+.testata .moduli { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--secondario); }
+.unico-switch { flex: none; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--secondario); }
+.esame.modulo { padding-left: 32px; min-height: 46px; }
+.esame.modulo .nome { font-size: 14px; }
+.esame.modulo::after {
+  content: ""; position: absolute; left: 18px; top: 23px; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--separatore);
+}
+.esame.modulo.fatto::after { background: var(--blu); }
+.composto .esame.modulo::before {
+  content: ""; position: absolute; top: 0; left: 32px; right: 0;
+  border-top: 0.5px solid var(--separatore); pointer-events: none;
+}

@@ -57,6 +57,8 @@ git) e tiene solo nome dell'insegnamento, CFU, anno e gruppo. I nomi dei
 docenti e gli altri dati personali vengono scartati.
 Il workflow `.github/workflows/aggiorna-dati.yml` lo esegue ogni anno il 1° ottobre.
 
+Gli esami integrati con più moduli si compilano modulo per modulo, ognuno con i suoi CFU e il suo voto; con lo switch «Voto unico» si inserisce invece un solo voto per l'esame.
+
 Le attività che di solito danno un'idoneità (tirocini, prova finale, abilità
 linguistiche/informatiche) vengono proposte con «Idoneo» come prima opzione,
 ma l'utente può sempre inserire un voto.

@@ -63,16 +63,19 @@ function pulisciVoto(v) {
 }
 
 function pulisciPiano(p) {
-  const out = { percorso: 0, voti: {}, cfu: {}, extra: [] };
+  const out = { percorso: 0, voti: {}, cfu: {}, unico: {}, extra: [] };
   if (!p || typeof p !== "object") return out;
   out.percorso = Number.isInteger(p.percorso) && p.percorso >= 0 && p.percorso < 100 ? p.percorso : 0;
   for (const [id, v] of Object.entries(p.voti || {}).slice(0, 2000)) {
     const pv = pulisciVoto(v);
-    if (pv && id.length <= 64) out.voti[id] = pv;
+    if (pv && id.length <= 140) out.voti[id] = pv;
   }
   for (const [id, c] of Object.entries(p.cfu || {}).slice(0, 2000)) {
     const n = numero(c, 0, 60);
-    if (n !== null && id.length <= 64) out.cfu[id] = n;
+    if (n !== null && id.length <= 140) out.cfu[id] = n;
+  }
+  for (const [id, u] of Object.entries(p.unico || {}).slice(0, 2000)) {
+    if (u === true && id.length <= 64) out.unico[id] = true;
   }
   for (const e of (Array.isArray(p.extra) ? p.extra : []).slice(0, 200)) {
     const nome = stringa(e && e.nome, 120);
@@ -304,6 +307,18 @@ function esamiPercorso() {
   return corsoCorrente.percorsi[piano().percorso].anni.flatMap((a) => a.gruppi.flatMap((g) => g.esami));
 }
 
+// Un esame con più moduli si compila per modulo (ognuno con voto e CFU),
+// a meno che l'utente scelga "Voto unico" per quell'esame.
+const chiaveModulo = (e, m) => `${e.id}::${m.id}`;
+const perModuli = (e) => Array.isArray(e.moduli) && e.moduli.length > 1 && !piano().unico[e.id];
+
+// Le unità che ricevono un voto: l'esame stesso oppure i suoi moduli.
+function unitaVoto(e) {
+  if (perModuli(e)) return e.moduli.map((m) => ({ chiave: chiaveModulo(e, m), cfu: m.cfu }));
+  return [{ chiave: e.id, cfu: e.cfu }];
+}
+const haVoto = (e) => unitaVoto(e).some((u) => piano().voti[u.chiave]);
+
 function selectVoto(valore, idoneita) {
   const opz = [el("option", { value: "", text: "Voto" })];
   const idon = el("option", { value: "I", text: "Idoneo" });
@@ -315,9 +330,12 @@ function selectVoto(valore, idoneita) {
   return s;
 }
 
-function rigaEsame(e, aggiornaConteggio) {
+// Riga con CFU, voto e lode per una singola unità (esame o modulo).
+// u = { chiave, nome, cfu, idoneita, modulo }
+function rigaVoto(u, aggiornaConteggio) {
   const p = piano();
-  const riga = el("div", { class: "esame" });
+  const e = { id: u.chiave, nome: u.nome, cfu: u.cfu, idoneita: u.idoneita };
+  const riga = el("div", { class: u.modulo ? "esame modulo" : "esame" });
 
   const cfu = el("input", {
     type: "number", min: 0, max: 60, step: 0.5, inputmode: "decimal",
@@ -370,13 +388,55 @@ function rigaEsame(e, aggiornaConteggio) {
   });
 
   riga.append(
-    el("div", { class: "nome" }, titoloCorso(e.nome), e.moduli ? el("span", { class: "moduli", text: "Moduli: " + e.moduli.map(titoloCorso).join(", ") }) : null),
+    el("div", { class: "nome" }, titoloCorso(e.nome)),
     boxCfu,
     voto,
     rigaLode
   );
   aspetto();
   return riga;
+}
+
+function rigaEsame(e, aggiornaConteggio) {
+  const base = { idoneita: e.idoneita };
+  if (!(Array.isArray(e.moduli) && e.moduli.length > 1)) {
+    return rigaVoto({ ...base, chiave: e.id, nome: e.nome, cfu: e.cfu }, aggiornaConteggio);
+  }
+
+  const p = piano();
+  const unico = el("input", { type: "checkbox", class: "switch", "aria-label": `Voto unico per ${e.nome}` });
+  unico.checked = !!p.unico[e.id];
+  const testata = el("div", { class: "testata" },
+    el("div", { class: "nome" },
+      titoloCorso(e.nome),
+      el("span", { class: "moduli", text: `${e.moduli.length} moduli · ${e.cfu} CFU` })
+    ),
+    el("label", { class: "unico-switch" }, "Voto unico", unico)
+  );
+  const aggiorna = () => {
+    testata.classList.toggle("fatto", haVoto(e));
+    if (aggiornaConteggio) aggiornaConteggio();
+  };
+  const moduli = el("div", { class: "lista-moduli" },
+    ...e.moduli.map((m) => rigaVoto({ ...base, chiave: chiaveModulo(e, m), nome: m.nome, cfu: m.cfu, modulo: true }, aggiorna))
+  );
+  const votoUnico = rigaVoto({ ...base, chiave: e.id, nome: "Voto dell'esame", cfu: e.cfu, modulo: true }, aggiorna);
+
+  const mostra = () => {
+    moduli.hidden = unico.checked;
+    votoUnico.hidden = !unico.checked;
+  };
+  unico.addEventListener("change", () => {
+    if (unico.checked) p.unico[e.id] = true;
+    else delete p.unico[e.id];
+    mostra();
+    salva();
+    ricalcola();
+    aggiorna();
+  });
+  mostra();
+  testata.classList.toggle("fatto", haVoto(e));
+  return el("div", { class: "composto" }, testata, moduli, votoUnico);
 }
 
 function renderEsami() {
@@ -393,12 +453,12 @@ function renderEsami() {
       }
       const conta = el("span", { class: "conta" });
       const aggiornaConta = () => {
-        const n = g.esami.filter((e) => p.voti[e.id]).length;
+        const n = g.esami.filter(haVoto).length;
         conta.textContent = n ? `${n} di ${g.esami.length}` : `${g.esami.length}`;
       };
       aggiornaConta();
       contenuto.push(
-        el("details", { class: "scelta", open: g.esami.some((e) => p.voti[e.id]) },
+        el("details", { class: "scelta", open: g.esami.some(haVoto) },
           el("summary", {}, el("span", { class: "gt", text: titoloCorso(g.nome) }), conta),
           ...g.esami.map((e) => rigaEsame(e, aggiornaConta))
         )
@@ -474,7 +534,9 @@ function ricalcola() {
     cfuTot += cfu;
     if (v.v !== "I") voti.push({ voto: v.l ? stato.lode : v.v, cfu });
   };
-  for (const e of esamiPercorso()) if (p.voti[e.id]) conta(p.voti[e.id], p.cfu[e.id] ?? e.cfu);
+  for (const e of esamiPercorso()) {
+    for (const u of unitaVoto(e)) if (p.voti[u.chiave]) conta(p.voti[u.chiave], p.cfu[u.chiave] ?? u.cfu);
+  }
   for (const e of p.extra) conta(e, e.cfu);
 
   const somCfu = voti.reduce((s, x) => s + x.cfu, 0);
