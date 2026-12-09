@@ -1,0 +1,84 @@
+# Unimedia
+
+Calcolatore della media ponderata per gli studenti dell'Università di Cagliari.
+Scegli anno di immatricolazione e corso: compaiono gli esami del piano di studi
+con i CFU già compilati. Inserisci i voti, correggi i CFU se serve, aggiungi
+esami fuori piano. Strumento **non ufficiale**.
+
+## Come funziona
+
+```
+scripts/scrape.py  ──(una volta l'anno, offline)──►  site/data/*.json  ──►  sito statico (GitHub Pages)
+                                                                          │
+                                         browser dell'utente ◄────────────┘
+                                         (ricerca, calcolo e voti: tutto in locale)
+```
+
+- **Nessun backend e nessun database online.** Il sito è fatto solo di file
+  statici: HTML, CSS, JS e JSON.
+- **La ricerca senza database:** `site/data/index.json` (circa 100 KB) contiene
+  l'elenco dei corsi con nome, classe, area e sede. Il browser lo scarica una
+  volta e lo filtra in JavaScript mentre scrivi. Con circa 550 righe è
+  istantaneo. Quando scegli un corso viene scaricato solo il suo file
+  `site/data/corsi/<anno>-<id>.json`.
+- **Privacy:** voti, CFU modificati ed esami aggiunti vengono salvati in
+  `localStorage`, cioè solo nel browser di quel dispositivo. Non c'è nessun
+  server che possa riceverli, quindi un utente non vede mai i dati di un altro.
+  Per cambiare dispositivo si usa *Esporta/Importa backup* (un file JSON locale).
+
+## Sicurezza
+
+- Senza database non esiste la **SQL injection**, e senza server da
+  amministrare la superficie d'attacco è minima.
+- **XSS:** il DOM si costruisce solo con `createElement`/`textContent`, mai con
+  `innerHTML`. Il testo inserito dall'utente e i dati del catalogo vengono
+  sempre mostrati come testo.
+- **Content-Security-Policy** restrittiva (in `<meta>` e in `site/_headers`):
+  sono ammessi solo script e stili del sito stesso, nessuna risorsa esterna,
+  niente script inline.
+- **Zero dipendenze** di terze parti, sia nel frontend sia nello scraper
+  (solo la libreria standard di Python).
+- I backup importati vengono validati campo per campo prima dell'uso.
+
+## Aggiornare i dati
+
+```bash
+python3 scripts/scrape.py              # tutte le coorti dal 2021
+python3 scripts/scrape.py --anni 2026  # solo una coorte
+```
+
+Lo scraper fa una richiesta per anno di immatricolazione all'API JSON pubblica
+del catalogo corsi, con pause tra una richiesta e l'altra e uno User-Agent che
+lo identifica. Salva in cache le risposte grezze in `data-raw/` (ignorata da
+git) e tiene solo nome dell'insegnamento, CFU, anno e gruppo. I nomi dei
+docenti e gli altri dati personali vengono scartati.
+Il workflow `.github/workflows/aggiorna-dati.yml` lo esegue ogni anno il 1° ottobre.
+
+Le attività che di solito danno un'idoneità (tirocini, prova finale, abilità
+linguistiche/informatiche) vengono proposte con «Idoneo» come prima opzione,
+ma l'utente può sempre inserire un voto.
+
+## Provarlo in locale
+
+```bash
+cd site && python3 -m http.server 8000
+```
+
+## Pubblicazione
+
+Su GitHub: *Settings → Pages → Source: GitHub Actions*. Il workflow
+`pages.yml` pubblica la cartella `site/` a ogni push su `main`.
+
+## Note legali
+
+- I dati (nomi degli insegnamenti e CFU) sono informazioni pubbliche,
+  pubblicate dall'Ateneo, una Pubblica Amministrazione (art. 52 CAD, D.Lgs.
+  36/2006). Sono fatti, non contenuti creativi.
+- Il sito **non linka e non incorpora** pagine del catalogo Cineca (niente
+  deep linking né framing) e non ne riusa grafica o testi. La fonte viene solo
+  citata.
+- Si dichiara chiaramente come strumento non ufficiale e non usa loghi
+  dell'Ateneo.
+- Prima della pubblicazione è consigliato chiedere conferma scritta all'Ateneo
+  (Direzione didattica / servizi informatici), per mettersi al riparo dal
+  diritto *sui generis* sulle banche dati (art. 102-bis L. 633/1941).

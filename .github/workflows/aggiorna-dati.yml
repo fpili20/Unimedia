@@ -1,0 +1,33 @@
+name: Aggiorna i piani di studio
+
+# Una volta l'anno (1 ottobre, dopo la pubblicazione della nuova offerta)
+# oppure a mano dalla scheda Actions.
+on:
+  schedule:
+    - cron: "17 5 1 10 *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Scarica e converti i dati
+        run: python3 scripts/scrape.py
+      - name: Salva le modifiche
+        run: |
+          if git diff --quiet -- site/data; then
+            echo "Nessuna modifica ai dati."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data
+          git commit -m "Aggiorna i piani di studio"
+          git push
