@@ -3,13 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
+  <!-- finché non arriva l'autorizzazione dell'Ateneo il sito non va indicizzato dai motori di ricerca -->
+  <meta name="robots" content="noindex, nofollow">
   <meta name="description" content="Calcola la tua media ponderata partendo dal piano di studi del tuo corso all'Università di Cagliari. I tuoi voti restano solo sul tuo dispositivo.">
   <meta name="theme-color" content="#f2f2f7">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="MediaCA">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icone/icona-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icone/icona-192.png">
   <title>MediaCA</title>
   <meta name="claude:search" content="Calcolatore della media ponderata universitaria in stile app iOS: scegli anno di immatricolazione e corso di laurea, compaiono gli esami del piano di studi con i CFU, inserisci i voti e ottieni media ponderata, media aritmetica e base di laurea in centodecimi. Liste raggruppate a schede arrotondate, pensato prima per il telefono.">
   <script src="theme.js"></script>

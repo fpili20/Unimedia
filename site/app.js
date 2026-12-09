@@ -655,4 +655,12 @@ async function init() {
   avvia();
 }
 
+// App installabile e usabile offline (solo su https o in locale; nell'anteprima
+// di claude.ai i service worker non sono permessi e questo blocco non fa nulla).
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => { /* niente offline, l'app funziona lo stesso */ });
+  });
+}
+
 init();

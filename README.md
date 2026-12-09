@@ -71,6 +71,29 @@ cd site && python3 -m http.server 8000
 
 ## Pubblicazione
 
+### Cloudflare Pages (consigliato)
+
+Nella dashboard di Cloudflare: *Workers & Pages → Create → Pages → Connect to Git*,
+scegli il repository e imposta:
+
+- **Production branch:** il branch da pubblicare
+- **Framework preset:** None
+- **Build command:** (vuoto)
+- **Build output directory:** `site`
+
+Cloudflare applica gli header di sicurezza di `site/_headers` e ripubblica a ogni push.
+
+### App sul telefono (PWA)
+
+Il sito è una web app installabile: `manifest.webmanifest`, icone in `site/icone/`
+e un service worker (`sw.js`) che la rende usabile offline. Su iPhone: Safari →
+Condividi → *Aggiungi alla schermata Home*. Su Android: Chrome → menu → *Installa app*.
+
+Finché non arriva l'autorizzazione dell'Ateneo il sito chiede ai motori di ricerca
+di non indicizzarlo (`noindex`).
+
+### GitHub Pages
+
 Su GitHub: *Settings → Pages → Source: GitHub Actions*. Il workflow
 `pages.yml` pubblica la cartella `site/` a ogni push su `main`.
 
