@@ -1,13 +1,8 @@
 name: Pubblica su GitHub Pages
 
+# Disattivato: il sito è pubblicato da Cloudflare Pages (ramo main).
+# Resta avviabile a mano dalla scheda Actions, se un giorno servisse.
 on:
-  push:
-    branches: [main]
-    paths: ["site/**"]
-  # i push fatti dal workflow dei dati non fanno partire altri workflow, quindi lo agganciamo qui
-  workflow_run:
-    workflows: ["Aggiorna i piani di studio"]
-    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -21,7 +16,6 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -9,7 +9,7 @@ esami fuori piano. Strumento **non ufficiale**.
 ## Come funziona
 
 ```
-scripts/scrape.py  ──(una volta l'anno, offline)──►  site/data/*.json  ──►  sito statico (GitHub Pages)
+scripts/scrape.py  ──(una volta l'anno, offline)──►  site/data/*.json  ──►  sito statico (Cloudflare Pages)
                                                                           │
                                          browser dell'utente ◄────────────┘
                                          (ricerca, calcolo e voti: tutto in locale)
@@ -76,12 +76,13 @@ cd site && python3 -m http.server 8000
 Nella dashboard di Cloudflare: *Workers & Pages → Create → Pages → Connect to Git*,
 scegli il repository e imposta:
 
-- **Production branch:** il branch da pubblicare
+- **Production branch:** `main`
 - **Framework preset:** None
 - **Build command:** (vuoto)
 - **Build output directory:** `site`
 
-Cloudflare applica gli header di sicurezza di `site/_headers` e ripubblica a ogni push.
+Cloudflare applica gli header di sicurezza di `site/_headers` e ripubblica a ogni push
+su `main`. Il workflow dei dati (`aggiorna-dati.yml`) salva i nuovi piani di studio su `main`.
 
 ### App sul telefono (PWA)
 
@@ -94,8 +95,8 @@ di non indicizzarlo (`noindex`).
 
 ### GitHub Pages
 
-Su GitHub: *Settings → Pages → Source: GitHub Actions*. Il workflow
-`pages.yml` pubblica la cartella `site/` a ogni push su `main`.
+Alternativa non attiva: *Settings → Pages → Source: GitHub Actions*, poi si avvia
+a mano il workflow `pages.yml`, che pubblica la cartella `site/`.
 
 ## Note legali
 
