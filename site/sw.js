@@ -4,7 +4,7 @@
 // Gestisce solo richieste GET verso questo stesso sito: non c'è altro.
 "use strict";
 
-const CACHE = "mediaca-v1";
+const CACHE = "mediaca-v2";
 const GUSCIO = [
   "./",
   "index.html",
@@ -16,6 +16,7 @@ const GUSCIO = [
   "icone/icona-180.png",
   "icone/icona-192.png",
   "icone/icona-512.png",
+  "icone/icona-maskable-512.png",
   "data/index.json",
 ];
 
