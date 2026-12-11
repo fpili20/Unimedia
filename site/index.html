@@ -158,6 +158,17 @@
     <div><span class="l">CFU</span><span class="v" id="b-cfu">0</span></div>
   </div>
 
+  <!-- Banner "nuova versione", stile notifica iOS -->
+  <div class="avviso" id="avviso-versione" role="status" aria-live="polite" hidden>
+    <img class="avviso-icona" src="icone/icona-180.png" alt="" width="38" height="38">
+    <div class="avviso-testo">
+      <strong>Nuova versione</strong>
+      <span>I tuoi voti restano salvati.</span>
+    </div>
+    <button type="button" class="avviso-btn" id="avviso-aggiorna">Aggiorna</button>
+    <button type="button" class="avviso-chiudi" id="avviso-chiudi" aria-label="Chiudi"></button>
+  </div>
+
   <!-- Foglio di conferma (sostituisce confirm(), stile action sheet) -->
   <div class="foglio-sfondo" id="foglio" hidden>
     <div class="foglio" role="alertdialog" aria-modal="true" aria-labelledby="foglio-testo">

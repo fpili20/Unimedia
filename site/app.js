@@ -657,9 +657,49 @@ async function init() {
 
 // App installabile e usabile offline (solo su https o in locale; nell'anteprima
 // di claude.ai i service worker non sono permessi e questo blocco non fa nulla).
+/* ---------- aggiornamenti dell'app ----------
+   A ogni apertura il service worker scarica già la versione nuova.
+   Se invece l'app resta aperta (o in background) mentre esce una versione
+   nuova, quando si torna nell'app si controlla e compare il banner.
+   Aggiornare ricarica solo la pagina: i voti nel localStorage restano. */
+const FILE_CONTROLLATI = ["./", "app.js", "style.css", "menu.js", "theme.js", "data/index.json"];
+const CONTROLLO_OGNI_MS = 60 * 1000;
+let ultimoControllo = Date.now();
+
+function mostraAvvisoVersione() {
+  const avviso = $("avviso-versione");
+  if (!avviso.hidden) return;
+  avviso.hidden = false;
+}
+
+function initAvvisoVersione() {
+  $("avviso-aggiorna").addEventListener("click", () => location.reload());
+  $("avviso-chiudi").addEventListener("click", () => { $("avviso-versione").hidden = true; });
+}
+
+async function controllaVersione(reg) {
+  if (!navigator.onLine || Date.now() - ultimoControllo < CONTROLLO_OGNI_MS) return;
+  ultimoControllo = Date.now();
+  reg.update().catch(() => {});
+  // le richieste con ?controllo le gestisce il service worker: se un file
+  // è cambiato rispetto a quello salvato, manda il messaggio "nuova-versione"
+  await Promise.all(FILE_CONTROLLATI.map((f) =>
+    fetch(`${f}?controllo=${Date.now()}`, { cache: "no-store" }).catch(() => {})
+  ));
+}
+
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  initAvvisoVersione();
+  navigator.serviceWorker.addEventListener("message", (ev) => {
+    if (ev.data && ev.data.tipo === "nuova-versione") mostraAvvisoVersione();
+  });
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch(() => { /* niente offline, l'app funziona lo stesso */ });
+    navigator.serviceWorker.register("sw.js").then((reg) => {
+      const controlla = () => { if (document.visibilityState === "visible") controllaVersione(reg); };
+      document.addEventListener("visibilitychange", controlla);
+      window.addEventListener("focus", controlla);
+      window.addEventListener("online", controlla);
+    }).catch(() => { /* niente offline, l'app funziona lo stesso */ });
   });
 }
 
