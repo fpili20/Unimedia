@@ -4,10 +4,9 @@
 // Gestisce solo richieste GET verso questo stesso sito: non c'è altro.
 "use strict";
 
-const CACHE = "mediaca-v2";
+const CACHE = "mediaca-v3";
 const GUSCIO = [
   "./",
-  "index.html",
   "style.css",
   "theme.js",
   "menu.js",
@@ -38,12 +37,15 @@ self.addEventListener("fetch", (ev) => {
 
   ev.respondWith(
     caches.open(CACHE).then(async (cache) => {
-      // le pagine (navigazione) usano sempre l'index dell'app
-      const chiave = req.mode === "navigate" ? "index.html" : req;
+      // le pagine (navigazione) usano sempre la pagina principale dell'app.
+      // Si usa "./" e non "index.html": molti hosting (Cloudflare Pages)
+      // reindirizzano index.html a "/", e il browser rifiuta di aprire una
+      // pagina con una risposta reindirizzata presa dalla cache.
+      const chiave = req.mode === "navigate" ? "./" : req;
       const salvata = await cache.match(chiave, { ignoreSearch: true });
       const rete = fetch(req)
         .then((risposta) => {
-          if (risposta.ok && risposta.type === "basic") cache.put(chiave, risposta.clone());
+          if (risposta.ok && risposta.type === "basic" && !risposta.redirected) cache.put(chiave, risposta.clone());
           return risposta;
         })
         .catch(() => salvata);
