@@ -670,6 +670,132 @@ async function init() {
 
 // App installabile e usabile offline (solo su https o in locale; nell'anteprima
 // di claude.ai i service worker non sono permessi e questo blocco non fa nulla).
+/* ---------- invito a installare l'app ----------
+   Solo nel browser (non nell'app già installata). Dove il browser lo
+   permette (Chrome, Edge, Samsung Internet) c'è il pulsante "Installa";
+   altrove (Safari, Firefox) "Come fare" apre le istruzioni passo passo.
+   Chiuso con la ✕, non ricompare per 30 giorni. */
+const CHIAVE_INVITO = "mediaca:invito-chiuso";
+const PAUSA_INVITO_MS = 30 * 24 * 60 * 60 * 1000;
+let promptInstallazione = null;
+
+function eInstallata() {
+  return matchMedia("(display-mode: standalone)").matches
+    || matchMedia("(display-mode: fullscreen)").matches
+    || navigator.standalone === true;
+}
+
+function piattaforma() {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  if (ios) return /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua) ? "ios-altro" : "ios";
+  if (/Android/.test(ua)) return "android";
+  if (/Macintosh/.test(ua) && /Version\/\d+.*Safari\//.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua)) return "mac-safari";
+  return "altro";
+}
+
+function invitoChiuso() {
+  try {
+    const quando = Number(localStorage.getItem(CHIAVE_INVITO));
+    return quando > 0 && Date.now() - quando < PAUSA_INVITO_MS;
+  } catch { return false; }
+}
+
+function chiudiInvito(ricorda) {
+  $("installa").hidden = true;
+  if (ricorda) {
+    try { localStorage.setItem(CHIAVE_INVITO, String(Date.now())); } catch { /* niente */ }
+  }
+}
+
+function passiGuida(pf) {
+  const b = (t) => el("b", { text: t });
+  const ico = (nome) => el("span", { class: `ico ico-${nome}`, "aria-hidden": "true" });
+  switch (pf) {
+    case "ios": return [
+      ["Tocca ", ico("condividi"), b("Condividi"), " nella barra di Safari (in basso su iPhone, in alto su iPad)."],
+      ["Scorri e tocca ", ico("aggiungi"), b("Aggiungi alla schermata Home"), "."],
+      ["Tocca ", b("Aggiungi"), ": MediaCA compare tra le tue app."],
+    ];
+    case "ios-altro": return [
+      ["Tocca ", ico("condividi"), b("Condividi"), " (in Chrome è nella barra dell'indirizzo)."],
+      ["Tocca ", ico("aggiungi"), b("Aggiungi alla schermata Home"), ". Se non c'è, apri questa pagina in Safari."],
+      ["Tocca ", b("Aggiungi"), ": MediaCA compare tra le tue app."],
+    ];
+    case "android": return [
+      ["Tocca il menu ", ico("menu"), " del browser, in alto a destra."],
+      ["Tocca ", b("Installa app"), " oppure ", b("Aggiungi a schermata Home"), "."],
+      ["Conferma: MediaCA compare tra le tue app."],
+    ];
+    case "mac-safari": return [
+      ["Nella barra dei menu in alto apri ", b("File"), "."],
+      ["Scegli ", b("Aggiungi al Dock"), " (macOS 14 o successivo)."],
+      ["Conferma: MediaCA si apre come un'app."],
+    ];
+    default: return null;
+  }
+}
+
+function apriGuida(pf) {
+  const lista = $("guida-passi");
+  lista.replaceChildren(...passiGuida(pf).map((parti) => el("li", {}, el("span", {}, ...parti))));
+  const sfondo = $("guida");
+  const ok = $("guida-ok");
+  const prima = document.activeElement;
+  const esc = (ev) => { if (ev.key === "Escape") chiudi(); };
+  const chiudi = () => {
+    sfondo.hidden = true;
+    ok.onclick = sfondo.onclick = null;
+    document.removeEventListener("keydown", esc);
+    if (prima && prima.focus) prima.focus();
+  };
+  ok.onclick = chiudi;
+  sfondo.onclick = (ev) => { if (ev.target === sfondo) chiudi(); };
+  document.addEventListener("keydown", esc);
+  sfondo.hidden = false;
+  ok.focus();
+}
+
+async function installaOra() {
+  const ev = promptInstallazione;
+  if (!ev) return;
+  promptInstallazione = null;
+  ev.prompt();
+  const scelta = await ev.userChoice.catch(() => null);
+  // installata: via il banner; rifiutata: non insistere per 30 giorni
+  chiudiInvito(!scelta || scelta.outcome !== "accepted");
+}
+
+// modo: "pulsante" (il browser installa da solo) oppure la piattaforma per le istruzioni
+async function mostraInvito(modo) {
+  if (eInstallata() || invitoChiuso()) return;
+  // Chrome su Android sa dire se l'app è già installata (vedi related_applications nel manifest)
+  if (modo !== "pulsante" && navigator.getInstalledRelatedApps) {
+    const app = await navigator.getInstalledRelatedApps().catch(() => []);
+    if (app.length) return;
+  }
+  const btn = $("installa-btn");
+  btn.textContent = modo === "pulsante" ? "Installa" : "Come fare";
+  btn.onclick = modo === "pulsante" ? installaOra : () => apriGuida(modo);
+  $("installa").hidden = false;
+}
+
+function initInvitoInstallazione() {
+  if (eInstallata()) return;
+  $("installa-chiudi").addEventListener("click", () => chiudiInvito(true));
+  window.addEventListener("beforeinstallprompt", (ev) => {
+    ev.preventDefault();
+    promptInstallazione = ev;
+    mostraInvito("pulsante");
+  });
+  window.addEventListener("appinstalled", () => { promptInstallazione = null; chiudiInvito(true); });
+  // se il browser non offre il pulsante, dopo poco mostra le istruzioni
+  const pf = piattaforma();
+  if (passiGuida(pf)) setTimeout(() => { if (!promptInstallazione) mostraInvito(pf); }, 2500);
+}
+
+initInvitoInstallazione();
+
 /* ---------- aggiornamenti dell'app ----------
    A ogni apertura il service worker scarica già la versione nuova.
    Se invece l'app resta aperta (o in background) mentre esce una versione

@@ -96,6 +96,10 @@ della versione: prima di pubblicare si aggiorna con `python3 scripts/versione.py
 vengono mai toccati dagli aggiornamenti. Su iPhone: Safari →
 Condividi → *Aggiungi alla schermata Home*. Su Android: Chrome → menu → *Installa app*.
 
+Nel browser compare un banner «Installa MediaCA»: dove il browser lo permette
+(Chrome, Edge, Samsung Internet) il pulsante installa direttamente, altrove
+(Safari, Firefox) «Come fare» mostra le istruzioni. Chiuso con la ✕, torna dopo 30 giorni.
+
 Finché non arriva l'autorizzazione dell'Ateneo il sito chiede ai motori di ricerca
 di non indicizzarlo (`noindex`).
 

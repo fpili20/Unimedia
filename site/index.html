@@ -24,6 +24,17 @@
 </head>
 <body>
   <div class="app">
+    <!-- Banner di installazione (solo nel browser, non nell'app installata) -->
+    <div class="installa" id="installa" hidden>
+      <button type="button" class="installa-chiudi" id="installa-chiudi" aria-label="Non ora"></button>
+      <img class="installa-icona" src="icone/icona-180.png" alt="" width="48" height="48">
+      <div class="installa-testo">
+        <strong>Installa MediaCA</strong>
+        <span>Come un'app, anche offline.</span>
+      </div>
+      <button type="button" class="installa-btn" id="installa-btn">Installa</button>
+    </div>
+
     <header class="titolo">
       <div>
         <p class="occhiello">Università di Cagliari · non ufficiale</p>
@@ -168,6 +179,17 @@
     </div>
     <button type="button" class="avviso-btn" id="avviso-aggiorna">Aggiorna</button>
     <button type="button" class="avviso-chiudi" id="avviso-chiudi" aria-label="Chiudi"></button>
+  </div>
+
+  <!-- Istruzioni di installazione, quando il browser non ha un pulsante -->
+  <div class="foglio-sfondo" id="guida" hidden>
+    <div class="foglio" role="dialog" aria-modal="true" aria-labelledby="guida-titolo">
+      <div class="foglio-gruppo guida">
+        <h2 class="guida-titolo" id="guida-titolo">Installa MediaCA</h2>
+        <ol class="guida-passi" id="guida-passi"></ol>
+      </div>
+      <button type="button" class="foglio-btn annulla" id="guida-ok">Ho capito</button>
+    </div>
   </div>
 
   <!-- Foglio di conferma (sostituisce confirm(), stile action sheet) -->
