@@ -90,7 +90,9 @@ Il sito è una web app installabile: `manifest.webmanifest`, icone in `site/icon
 e un service worker (`sw.js`) che la rende usabile offline. Il service worker
 scarica prima la versione online (copia salvata solo se la rete manca o è lenta),
 quindi dopo ogni pubblicazione l'app installata si aggiorna alla riapertura; se è
-già aperta compare il banner «Nuova versione». I voti nel `localStorage` non
+già aperta compare il banner «Nuova versione». In fondo alla pagina c'è la data
+della versione: prima di pubblicare si aggiorna con `python3 scripts/versione.py`
+(il workflow dei dati lo fa da solo). I voti nel `localStorage` non
 vengono mai toccati dagli aggiornamenti. Su iPhone: Safari →
 Condividi → *Aggiungi alla schermata Home*. Su Android: Chrome → menu → *Installa app*.
 

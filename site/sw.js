@@ -28,6 +28,7 @@ const GUSCIO = [
   "icone/icona-512.png",
   "icone/icona-maskable-512.png",
   "data/index.json",
+  "versione.json",
 ];
 
 self.addEventListener("install", (ev) => {

@@ -339,6 +339,8 @@ details.scelta > summary .gt { font-size: 15px; font-weight: 500; }
 
 /* ---------- piede ---------- */
 .piede { margin: 34px 16px 24px; font-size: 12px; line-height: 1.4; color: var(--secondario); }
+.piede .versione { margin-top: 10px; font-variant-numeric: tabular-nums; }
+.piede .versione:empty { display: none; }
 
 /* ---------- menu a tendina stile iOS (desktop) ---------- */
 /* Ripiego per le tendine native (Android, browser senza JS): colori del tema. */

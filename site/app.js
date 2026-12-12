@@ -616,7 +616,20 @@ function avvia() {
   mostraCorso();
 }
 
+/* data della versione in uso, in fondo alla pagina (scritta da scripts/versione.py) */
+async function mostraVersione() {
+  try {
+    const v = await (await fetch("versione.json")).json();
+    const d = new Date(typeof v.data === "string" ? v.data : NaN);
+    if (Number.isNaN(d.getTime())) return;
+    const fmt = (o) => d.toLocaleString("it-IT", { timeZone: "Europe/Rome", ...o });
+    $("versione").textContent =
+      `Versione del ${fmt({ day: "2-digit", month: "2-digit", year: "numeric" })} alle ${fmt({ hour: "2-digit", minute: "2-digit" })}`;
+  } catch { /* senza il file la riga resta nascosta */ }
+}
+
 async function init() {
+  mostraVersione();
   initFormExtra();
   initDati();
   $("cerca").addEventListener("input", aggiornaRisultati);
@@ -662,7 +675,7 @@ async function init() {
    Se invece l'app resta aperta (o in background) mentre esce una versione
    nuova, quando si torna nell'app si controlla e compare il banner.
    Aggiornare ricarica solo la pagina: i voti nel localStorage restano. */
-const FILE_CONTROLLATI = ["./", "app.js", "style.css", "menu.js", "theme.js", "data/index.json"];
+const FILE_CONTROLLATI = ["./", "app.js", "style.css", "menu.js", "theme.js", "data/index.json", "versione.json"];
 const CONTROLLO_OGNI_MS = 60 * 1000;
 let ultimoControllo = Date.now();
 
