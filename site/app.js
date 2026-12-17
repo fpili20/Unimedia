@@ -65,7 +65,7 @@ function pulisciVoto(v) {
 function pulisciPiano(p) {
   const out = { percorso: 0, voti: {}, cfu: {}, unico: {}, extra: [] };
   if (!p || typeof p !== "object") return out;
-  if (p.moduli === "completi") out.moduli = "completi";
+  if (p.moduli === "singoli") out.moduli = "singoli";
   out.percorso = Number.isInteger(p.percorso) && p.percorso >= 0 && p.percorso < 100 ? p.percorso : 0;
   for (const [id, v] of Object.entries(p.voti || {}).slice(0, 2000)) {
     const pv = pulisciVoto(v);
@@ -322,7 +322,7 @@ const haVoto = (e) => unitaVoto(e).some((u) => piano().voti[u.chiave]);
 
 // "Solo esami completi": un esame a moduli conta solo quando tutti i moduli
 // hanno un voto, come per la borsa di studio e i requisiti di merito.
-const soloCompleti = () => piano().moduli === "completi";
+const soloCompleti = () => piano().moduli !== "singoli"; // predefinito: solo completi
 const haModuli = (e) => Array.isArray(e.moduli) && e.moduli.length > 1;
 const moduliFatti = (e) => e.moduli.filter((m) => piano().voti[chiaveModulo(e, m)]).length;
 const inSospeso = (e) => soloCompleti() && perModuli(e) && moduliFatti(e) > 0 && moduliFatti(e) < e.moduli.length;
@@ -686,7 +686,7 @@ async function init() {
   $("valore-lode").addEventListener("change", (ev) => { stato.lode = Number(ev.target.value); salva(); ricalcola(); });
   $("modo-moduli").addEventListener("change", (ev) => {
     const p = piano();
-    if (ev.target.value === "completi") p.moduli = "completi";
+    if (ev.target.value === "singoli") p.moduli = "singoli";
     else delete p.moduli;
     salva(); renderEsami(); ricalcola();
   });
