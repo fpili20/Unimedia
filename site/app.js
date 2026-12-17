@@ -65,6 +65,7 @@ function pulisciVoto(v) {
 function pulisciPiano(p) {
   const out = { percorso: 0, voti: {}, cfu: {}, unico: {}, extra: [] };
   if (!p || typeof p !== "object") return out;
+  if (p.moduli === "completi") out.moduli = "completi";
   out.percorso = Number.isInteger(p.percorso) && p.percorso >= 0 && p.percorso < 100 ? p.percorso : 0;
   for (const [id, v] of Object.entries(p.voti || {}).slice(0, 2000)) {
     const pv = pulisciVoto(v);
@@ -319,6 +320,13 @@ function unitaVoto(e) {
 }
 const haVoto = (e) => unitaVoto(e).some((u) => piano().voti[u.chiave]);
 
+// "Solo esami completi": un esame a moduli conta solo quando tutti i moduli
+// hanno un voto, come per la borsa di studio e i requisiti di merito.
+const soloCompleti = () => piano().moduli === "completi";
+const haModuli = (e) => Array.isArray(e.moduli) && e.moduli.length > 1;
+const moduliFatti = (e) => e.moduli.filter((m) => piano().voti[chiaveModulo(e, m)]).length;
+const inSospeso = (e) => soloCompleti() && perModuli(e) && moduliFatti(e) > 0 && moduliFatti(e) < e.moduli.length;
+
 function selectVoto(valore, idoneita) {
   const opz = [el("option", { value: "", text: "Voto" })];
   const idon = el("option", { value: "I", text: "Idoneo" });
@@ -405,16 +413,19 @@ function rigaEsame(e, aggiornaConteggio) {
 
   const p = piano();
   const unico = el("input", { type: "checkbox", class: "switch", "aria-label": `Voto unico per ${e.nome}` });
+  const sospeso = el("span", { class: "in-sospeso" });
   unico.checked = !!p.unico[e.id];
   const testata = el("div", { class: "testata" },
     el("div", { class: "nome" },
       titoloCorso(e.nome),
-      el("span", { class: "moduli", text: `${e.moduli.length} moduli · ${e.cfu} CFU` })
+      el("span", { class: "moduli", text: `${e.moduli.length} moduli · ${e.cfu} CFU` }),
+      sospeso
     ),
     el("label", { class: "unico-switch" }, "Voto unico", unico)
   );
   const aggiorna = () => {
     testata.classList.toggle("fatto", haVoto(e));
+    sospeso.textContent = inSospeso(e) ? `${moduliFatti(e)}/${e.moduli.length} moduli · non conteggiato` : "";
     if (aggiornaConteggio) aggiornaConteggio();
   };
   const moduli = el("div", { class: "lista-moduli" },
@@ -435,7 +446,7 @@ function rigaEsame(e, aggiornaConteggio) {
     aggiorna();
   });
   mostra();
-  testata.classList.toggle("fatto", haVoto(e));
+  aggiorna();
   return el("div", { class: "composto" }, testata, moduli, votoUnico);
 }
 
@@ -467,6 +478,8 @@ function renderEsami() {
     return el("div", { class: "anno" }, el("p", { class: "anno-titolo", text: titolo }), el("div", { class: "gruppo" }, ...contenuto));
   });
   $("esami").replaceChildren(...blocchi);
+  $("wrap-moduli").hidden = !esamiPercorso().some(haModuli);
+  $("modo-moduli").value = soloCompleti() ? "completi" : "singoli";
 }
 
 // ---------- esami aggiunti a mano ----------
@@ -534,8 +547,30 @@ function ricalcola() {
     cfuTot += cfu;
     if (v.v !== "I") voti.push({ voto: v.l ? stato.lode : v.v, cfu });
   };
+  let cfuSospesi = 0;
+  const cfuDi = (u) => p.cfu[u.chiave] ?? u.cfu;
   for (const e of esamiPercorso()) {
-    for (const u of unitaVoto(e)) if (p.voti[u.chiave]) conta(p.voti[u.chiave], p.cfu[u.chiave] ?? u.cfu);
+    const unita = unitaVoto(e);
+    if (!(soloCompleti() && unita.length > 1)) {
+      for (const u of unita) if (p.voti[u.chiave]) conta(p.voti[u.chiave], cfuDi(u));
+      continue;
+    }
+    // Esame a moduli in modalità "solo completi"
+    const fatti = unita.filter((u) => p.voti[u.chiave]);
+    if (fatti.length < unita.length) {
+      cfuSospesi += fatti.reduce((s, u) => s + cfuDi(u), 0);
+      continue;
+    }
+    // Completo: vale i CFU totali, con la media dei moduli pesata sui CFU
+    // (gli idonei contano nei CFU ma non nel voto).
+    n++;
+    cfuTot += unita.reduce((s, u) => s + cfuDi(u), 0);
+    const conVoto = unita.filter((u) => p.voti[u.chiave].v !== "I");
+    const pesi = conVoto.reduce((s, u) => s + cfuDi(u), 0);
+    if (pesi > 0) {
+      const valore = (u) => (p.voti[u.chiave].l ? stato.lode : p.voti[u.chiave].v);
+      voti.push({ voto: conVoto.reduce((s, u) => s + valore(u) * cfuDi(u), 0) / pesi, cfu: pesi });
+    }
   }
   for (const e of p.extra) conta(e, e.cfu);
 
@@ -548,7 +583,10 @@ function ricalcola() {
   $("r-base").textContent = $("b-base").textContent = fmt(base);
   $("r-arit").textContent = fmt(arit);
   $("r-cfu").textContent = $("b-cfu").textContent = cfuTot.toLocaleString("it-IT");
-  $("r-esami").textContent = n ? `${n} ${n === 1 ? "esame registrato" : "esami registrati"}` : "Inserisci il primo voto per vedere la media.";
+  const sosp = cfuSospesi > 0 ? ` · +${cfuSospesi.toLocaleString("it-IT")} CFU in sospeso` : "";
+  $("r-esami").textContent = n
+    ? `${n} ${n === 1 ? "esame registrato" : "esami registrati"}${sosp}`
+    : cfuSospesi > 0 ? `Nessun esame completo${sosp}` : "Inserisci il primo voto per vedere la media.";
 }
 
 // La barra in basso compare su mobile solo quando il widget della media è fuori schermo.
@@ -646,6 +684,12 @@ async function init() {
   $("senza-corso").addEventListener("click", () => scegliCorso(LIBERO));
   $("percorso").addEventListener("change", (ev) => { piano().percorso = Number(ev.target.value); salva(); renderEsami(); ricalcola(); });
   $("valore-lode").addEventListener("change", (ev) => { stato.lode = Number(ev.target.value); salva(); ricalcola(); });
+  $("modo-moduli").addEventListener("change", (ev) => {
+    const p = piano();
+    if (ev.target.value === "completi") p.moduli = "completi";
+    else delete p.moduli;
+    salva(); renderEsami(); ricalcola();
+  });
 
   if ("IntersectionObserver" in window) {
     const osservatore = new IntersectionObserver((voci) => {

@@ -98,8 +98,15 @@
                 <option value="30">30</option><option value="31">31</option><option value="32">32</option><option value="33">33</option>
               </select>
             </label>
+            <label class="riga" id="wrap-moduli" hidden>
+              <span class="etichetta">Esami a moduli</span>
+              <select id="modo-moduli" class="valore">
+                <option value="singoli">Conta ogni modulo</option>
+                <option value="completi">Solo esami completi</option>
+              </select>
+            </label>
           </div>
-          <p class="didascalia">Tocca il voto per inserirlo. I CFU si possono modificare. «Idoneo» conta nei CFU ma non nella media. Negli elenchi a scelta compila solo gli esami che hai sostenuto.</p>
+          <p class="didascalia">Tocca il voto per inserirlo. I CFU si possono modificare. «Idoneo» conta nei CFU ma non nella media. Negli elenchi a scelta compila solo gli esami che hai sostenuto. Con «Solo esami completi» un esame a moduli conta, come per la borsa di studio, solo quando hai tutti i moduli: vale con la media dei moduli pesata sui CFU, oppure con il «Voto unico» se lo conosci.</p>
           <div id="esami"></div>
         </section>
 
